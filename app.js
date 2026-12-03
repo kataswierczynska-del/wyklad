@@ -6,6 +6,7 @@
   var LET = "ABCDEFGHIJKL";
   var DEMO = !window.FIREBASE_CONFIG;
   var IS_PANEL = location.hash === "#panel";
+  window.addEventListener("hashchange", function () { location.reload(); });
   var store = {
     get: function (k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -145,7 +146,7 @@
     }
 
     function askCode() {
-      $app.innerHTML = '<div class="st">' + demoBadge() + hero("img/cover.jpg", "Wykład na żywo", "Wpisz kod z ekranu", true) +
+      $app.innerHTML = '<div class="st">' + demoBadge() + hero("cover.jpg", "Wykład na żywo", "Wpisz kod z ekranu", true) +
         '<div class="body"><div class="field"><label for="kod">Kod sesji</label><input id="kod" maxlength="6" autocomplete="off" autocapitalize="characters"></div>' +
         '<button class="btn" id="go">Dalej</button><p class="muted small">Kod jest na ekranie obok kodu QR.</p></div></div>';
       document.getElementById("go").onclick = function () { var v = document.getElementById("kod").value.trim().toUpperCase(); if (v) location.search = "?k=" + encodeURIComponent(v); };
@@ -153,7 +154,7 @@
 
     function joinView() {
       var lec = S.lec;
-      $app.innerHTML = '<div class="st">' + demoBadge() + hero(lec ? lec.image : "img/cover.jpg", lec ? lec.subtitle : "Wykład", lec ? lec.title : "Wykład na żywo", true) +
+      $app.innerHTML = '<div class="st">' + demoBadge() + hero(lec ? lec.image : "cover.jpg", lec ? lec.subtitle : "Wykład", lec ? lec.title : "Wykład na żywo", true) +
         '<div class="body"><h2>Dołącz do sesji ' + esc(code) + "</h2>" +
         '<div class="field"><label for="nick">Twój nick</label><input id="nick" maxlength="20" autocomplete="off" placeholder="np. Sowa42"></div>' +
         '<div class="note yel">Nie wpisuj imienia i nazwiska. Nick widzi tylko prowadząca, a na ekranie pokazujemy wyłącznie zbiorcze wyniki.</div>' +
@@ -195,7 +196,7 @@
 
     function live() {
       var s = S.sess;
-      if (!s) return hero("img/cover.jpg", "Sesja " + code, "Czekamy na start", true) + '<div class="body"><p>Sesja jeszcze się nie zaczęła albo kod jest błędny. Strona odświeży się sama.</p></div>';
+      if (!s) return hero("cover.jpg", "Sesja " + code, "Czekamy na start", true) + '<div class="body"><p>Sesja jeszcze się nie zaczęła albo kod jest błędny. Strona odświeży się sama.</p></div>';
       var it = S.items[s.cur];
       if (s.phase === "end") return endView();
       if (!it || s.phase === "lobby") return hero(S.lec.image, S.lec.subtitle, S.lec.title, true) +
@@ -299,7 +300,7 @@
         S.sess = s;
         if (s && (!S.lec || S.lec !== window.WYKLADY[s.lecture])) { S.lec = window.WYKLADY[s.lecture]; S.items = S.lec ? itemsOf(S.lec) : []; }
         if (s && !S.lec) return fail("Nie znam wykładu „" + s.lecture + "”. Sprawdź plik wyklady.js.");
-        if (!S.lec) S.lec = { title: "Wykład na żywo", subtitle: "Sesja " + code, image: "img/cover.jpg", blocks: [] };
+        if (!S.lec) S.lec = { title: "Wykład na żywo", subtitle: "Sesja " + code, image: "cover.jpg", blocks: [] };
         S.loaded = true; S.msg = ""; render();
       });
     }).catch(function (e) { console.error(e); fail("Nie udało się połączyć z bazą. Odśwież stronę."); });

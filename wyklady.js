@@ -7,10 +7,10 @@ window.WYKLADY = {
   wolnosc_slowa: {
     title: "Wolność słowa i propaganda obliczeniowa",
     subtitle: "Prawo · wykład",
-    image: "img/cover.jpg",
+    image: "cover.jpg",
     blocks: [
       {
-        id: "prawda", title: "Czy to prawda?", mode: "razem", image: "img/prawda.jpg",
+        id: "prawda", title: "Czy to prawda?", mode: "razem", image: "prawda.jpg",
         lead: "Dziewięć zdań. Przy każdym zaznacz, czy jest prawdziwe. Odpowiadaj od razu, bez sprawdzania w sieci.",
         questions: [
           { id: "p1", text: "Szczepionki mRNA przeciw COVID-19 zmieniają DNA człowieka.", options: ["Prawda", "Fałsz"], correct: [1],
@@ -34,7 +34,7 @@ window.WYKLADY = {
         ]
       },
       {
-        id: "zagrywki", title: "Nazwij zagrywkę", mode: "po-kolei", image: "img/zagrywki.jpg",
+        id: "zagrywki", title: "Nazwij zagrywkę", mode: "po-kolei", image: "zagrywki.jpg",
         lead: "Przy każdym wpisie wybierz jedną zagrywkę.",
         questions: [
           { id: "z1", sub: "Elon Musk, X · 4.08.2024", text: "Pod nagraniem z zamieszek w Liverpoolu „Wojna domowa jest nieunikniona”",
@@ -52,7 +52,7 @@ window.WYKLADY = {
         ]
       },
       {
-        id: "narracje", title: "Rosja i NATO", mode: "po-kolei", image: "img/narracje.jpg",
+        id: "narracje", title: "Rosja i NATO", mode: "po-kolei", image: "narracje.jpg",
         lead: "Pięć wersji tej samej rozmowy Putina z Clintonem z 2000 roku.",
         questions: [
           { id: "n1", text: "Która wersja jest najstarsza?",
@@ -61,16 +61,16 @@ window.WYKLADY = {
         ]
       },
       {
-        id: "wykres", title: "Dane, które same manipulują", mode: "po-kolei", image: "img/wykres.jpg",
+        id: "wykres", title: "Dane, które same manipulują", mode: "po-kolei", image: "wykres.jpg",
         lead: "Spójrz na ekran.",
         questions: [
-          { id: "w1", text: "Gdzie jest więcej przypadków COVID-19?", image: "img/wykres-zagadka.jpg",
+          { id: "w1", text: "Gdzie jest więcej przypadków COVID-19?", image: "wykres-zagadka.jpg",
             options: ["W Polsce", "W Hiszpanii", "Nie da się tego ocenić"], correct: [1],
             explain: "Oba wykresy mają te same liczby z 17 maja 2020. Hiszpania około 50 tys., Polska około 10 tys. Wykres A ma dwie osie o skalach różnych dziesięciokrotnie." }
         ]
       },
       {
-        id: "panstwa", title: "Które to państwo?", mode: "po-kolei", image: "img/panstwa.jpg",
+        id: "panstwa", title: "Które to państwo?", mode: "po-kolei", image: "panstwa.jpg",
         lead: "Kuba, Chiny, Brazylia czy Polska?",
         questions: [
           { id: "s1", sub: "Blokada stron z niejawną listą", text: "Służba składa wniosek, a operatorzy blokują kilkanaście serwisów. Lista blokad jest niejawna.",
@@ -84,7 +84,7 @@ window.WYKLADY = {
         ]
       },
       {
-        id: "granica", title: "Gdzie jest granica?", mode: "po-kolei", image: "img/granica.jpg",
+        id: "granica", title: "Gdzie jest granica?", mode: "po-kolei", image: "granica.jpg",
         lead: "Kara, inna sankcja czy nic?",
         questions: [
           { id: "g1", sub: "Mówca na marszu · 2022", text: "Żydzi jako „wrogowie Polski zasługujący na śmierć”",
