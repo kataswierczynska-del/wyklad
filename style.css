@@ -162,12 +162,12 @@ html[lang=en] .bar.me .lab::after{content:" · Your choice"}
 .pid{font-family:"Courier New",monospace;font-size:21px;font-weight:700;background:#fff;border:2px dashed var(--ink);border-radius:12px;padding:12px 14px;margin:8px 0 12px;word-break:break-all}
 
 .guide{display:flex;align-items:flex-end;gap:8px;margin:4px 0 16px}
-.guide img{height:120px;width:auto;flex:none}
+.guide img{height:96px;width:auto;flex:none}
 .guide p{flex:1;margin:0 0 30px;background:#fff;border:2px solid var(--ink);border-radius:16px 16px 4px 16px;padding:10px 14px;font-weight:700;font-size:15px}
 .guide.big{flex-direction:column;align-items:center;gap:6px;margin:10px 0 18px}
 .guide.big p{margin:0;border-radius:16px;text-align:center;font-size:17px;max-width:420px;position:relative}
 .guide.big p::after{content:"";position:absolute;left:50%;bottom:-10px;width:16px;height:16px;background:#fff;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:translateX(-50%) rotate(45deg)}
-.guide.big img{height:240px;margin-top:8px}
+.guide.big img{height:190px;margin-top:8px}
 .holder{text-align:center;padding-top:16px}
 .holder h2{margin-bottom:6px}
 .center{text-align:center}
@@ -175,10 +175,15 @@ html[lang=en] .bar.me .lab::after{content:" · Your choice"}
 .sticky .small{margin:0 0 4px}
 /* podział: paski 100 % */
 .stack{margin:10px 0 4px}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 10px;font-size:13px}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
-.srow{margin:0 0 10px}
+.legend{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;font-size:14px;line-height:1.35}
+.legend>span{display:flex;align-items:flex-start;gap:8px}
+.legend i{width:14px;height:14px;border-radius:3px;display:inline-block;flex:none;margin-top:3px}
+.legend .okt{color:var(--green);white-space:nowrap}
+.snums{display:flex;flex-wrap:wrap;gap:4px 14px;margin:5px 0 0;font-size:13px;color:var(--muted)}
+.snums span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.snums i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.snums .ok{color:var(--green);font-weight:700}
+.srow{margin:0 0 14px}
 .sl{margin:0 0 4px;font-size:14px}
 .sbar{display:flex;gap:2px;height:26px;border-radius:6px;overflow:hidden;background:var(--grey)}
 .sbar i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:700;color:var(--ink);min-width:0;overflow:hidden;white-space:nowrap}
@@ -330,3 +335,30 @@ html.preview .body{padding-bottom:30px}
 .langs button{flex:1;background:#fff;border:2px solid var(--line);border-radius:10px;padding:10px;font-weight:700;font-size:15px;cursor:pointer;color:var(--ink);min-height:44px}
 .langs button.on{border-color:var(--ink);background:var(--ink);color:var(--paper)}
 .field select{border:2px solid var(--ink);border-radius:10px;padding:12px;font-size:17px;background:#fff}
+
+/* dopasowanie */
+.mbar{padding-bottom:10px}
+.mchips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mc{min-height:48px;border:3px solid var(--c);background:#fff;border-radius:12px;font:inherit;font-weight:700;font-size:16px;padding:8px 10px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;color:var(--ink)}
+.mc .sw{width:22px;height:22px;border-radius:50%;background:var(--c);color:var(--ct);display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+.mc.used{background:var(--c);color:var(--ct)}
+.mc.used .sw{background:var(--ct);color:var(--c)}
+.mev{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;border:2px solid var(--line);border-left-width:10px;background:#fff;border-radius:14px;padding:12px;margin:0 0 10px;font:inherit;color:var(--ink);cursor:pointer}
+.mev.has{border-color:var(--c)}
+.mev.on{outline:3px solid var(--ink);outline-offset:2px}
+.mev .mtop{display:flex;align-items:center;gap:8px;font-size:15px}
+.mev .mnum{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.mev .mtx{font-size:15px;line-height:1.4}
+.mev .mto{font-size:14px;font-weight:700}
+.mev .pill{display:inline-block;background:var(--c);color:var(--ct);border-radius:999px;padding:4px 12px}
+.mev .pick{display:inline-block;border:2px dashed var(--ink);border-radius:999px;padding:3px 11px}
+.mev .pick.off{border-color:var(--line);color:var(--muted)}
+.holder .htext{font-size:17px;line-height:1.5;max-width:460px;margin:8px auto 4px;text-align:left}
+/* panel podpowiedź */
+.ctrl .hint{margin:0 0 8px;font-size:15px;line-height:1.4;background:#fff8d6;border:1px solid #e8d48a;border-radius:10px;padding:8px 12px;color:#141414}
+.ctrl button.small{font-size:14px}
+/* historia */
+.hitem{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px;margin:0 0 8px;font:inherit;color:var(--ink);cursor:pointer}
+.sheet .q{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.sheet h3{margin:20px 0 8px;font-size:17px}
+.hq{background:#f4f4f1;border-radius:10px;padding:8px 12px;margin:0 0 8px}

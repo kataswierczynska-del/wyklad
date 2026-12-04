@@ -4,6 +4,7 @@
   var $app = document.getElementById("app");
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var LET = "ABCDEFGHIJKL";
+  function dot(x) { x = String(x); return /[.!?]$/.test(x) ? x : x + "."; }
   var DEMO = !window.FIREBASE_CONFIG;
   var IS_PANEL = location.hash === "#panel";
   var PREVIEW = new URLSearchParams(location.search).has("podglad");
@@ -21,7 +22,8 @@
   function itemsOf(lec) {
     var out = [];
     lec.blocks.forEach(function (b) {
-      if (b.mode === "razem") out.push({ type: "group", block: b, key: b.id });
+      if (b.intro) out.push({ type: "intro", block: b, key: b.id + ":intro" });
+      if (b.mode === "razem" || b.mode === "dopasuj") out.push({ type: "group", block: b, key: b.id });
       else {
         b.questions.forEach(function (q) { out.push({ type: "q", block: b, q: q, key: q.id }); });
       }
@@ -29,6 +31,7 @@
     return out;
   }
   Object.keys(window.WYKLADY || {}).forEach(function (k) { (window.WYKLADY[k].blocks || []).forEach(function (b) { b.questions.forEach(function (q) { q.reveal = !!b.reveal; }); }); });
+  function qsOf(it) { return !it ? [] : it.type === "group" ? it.block.questions : it.type === "q" ? [it.q] : []; }
   function allQuestions(lec) { var o = []; lec.blocks.forEach(function (b) { b.questions.forEach(function (q) { o.push(q); }); }); return o; }
 
   /* ---------- zaplecze demo: jedna przeglądarka, wiele kart ---------- */
@@ -78,6 +81,8 @@
         put("nz:a:" + code, all); return Promise.resolve();
       },
       resetSession: function (code) { ["nz:p:", "nz:a:", "nz:q:"].forEach(function (k) { put(k + code, {}); }); return Promise.resolve(); },
+      saveArchive: function (id, data) { store.set("nz:arch:" + id, data); return Promise.resolve(); },
+      getArchive: function (id) { return Promise.resolve(store.get("nz:arch:" + id)); },
       ask: function (code, q) {
         var all = store.get("nz:q:" + code) || {}, id = Date.now() + "_" + uid;
         all[id] = { id: id, text: tx(q, "text"), nick: q.nick, uid: uid, at: Date.now(), status: "new" };
@@ -158,6 +163,8 @@
             var uid = auth.currentUser.uid;
             return F.setDoc(F.doc(db, "sessions", code, "answers", a.qid + "_" + uid), { qid: a.qid, blk: a.blk, choice: a.choice, uid: uid, at: F.serverTimestamp() });
           },
+          saveArchive: function (id, data) { data.savedAt = F.serverTimestamp(); return F.setDoc(F.doc(db, "archives", id), data); },
+          getArchive: function (id) { return F.getDoc(F.doc(db, "archives", id)).then(function (d) { return d.exists() ? d.data() : null; }); },
           resetSession: function (code) {
             return Promise.all(["players", "answers", "questions"].map(function (c) {
               return F.getDocs(F.collection(db, "sessions", code, c)).then(function (qs) {
@@ -258,7 +265,7 @@
       yourAns: "Twoja odpowiedź: ", noAns: "Bez Twojej odpowiedzi.", resSoon: "Wyniki pojawią się za chwilę.",
       correctAns: "Poprawna odpowiedź: ", groupRes: "Wyniki całej grupy. Liczba odpowiedzi: {0}.", solution: "Rozwiązanie.",
       splitBy: "W podziale: ", keepOpen: "Zostaw tę stronę otwartą.", yourAnswersN: "Twoje odpowiedzi: ", of: " z ", answersWord: "odpowiedzi",
-      eachSaves: "Każda odpowiedź zapisuje się od razu. Gdy skończysz, kliknij Gotowe.", surveyClosed: "Ankieta zamknięta",
+      eachSaves: "Każda odpowiedź zapisuje się od razu. Gdy skończysz, kliknij Gotowe.", surveyClosed: "Głosowanie zamknięte",
       groupResults: "Wyniki grupy", game: "Gra", multiNote: "Możesz zaznaczyć kilka odpowiedzi. Każde zaznaczenie zapisuje się od razu.",
       pickThenDone: "Wybierz odpowiedź. Potem kliknij Gotowe.", illus: "Ilustracja do pytania",
       done: "Gotowe", doneArm: "Na pewno? Bez odpowiedzi: {0}. Kliknij jeszcze raz",
@@ -276,6 +283,14 @@
       tooMany: "Za dużo osób loguje się naraz z tej samej sieci. Odczekaj minutę i odśwież stronę albo przełącz telefon na dane komórkowe.",
       connErr: "Nie udało się połączyć z bazą. Sprawdź internet i odśwież stronę.", connLost: "Połączenie z bazą zostało przerwane.",
       failTitle: "Coś poszło nie tak", reload: "Odśwież stronę", errEy: "Błąd", lang: "Język",
+      matchHow: "Kliknij wydarzenie, a potem państwo u góry ekranu. Para dostaje kolor państwa. Pary możesz zmieniać, dopóki nie klikniesz Gotowe.", matchPick: "Bez pary", matchNow: "Wybierz państwo u góry", matchFor: "Wydarzenie {0}. Wybierz państwo.",
+      matchDup: "Jedno państwo jest przypisane do dwóch wydarzeń. Każde wydarzenie pasuje do innego państwa.",
+      histTitle: "Moje ćwiczenia", histNote: "Twoje odpowiedzi i pytania są zapisane tylko na tym telefonie. Wyniki całej grupy pojawiają się po zakończeniu wykładu.",
+      histEmpty: "Nie masz jeszcze zapisanych ćwiczeń na tym telefonie.", histAnswers: "liczba odpowiedzi ", histBack: "← Wróć do listy", histLoading: "Wczytuję podsumowanie…",
+      histWait: "Wyniki całej grupy będą dostępne po zakończeniu wykładu.", histNoRes: "Wyniki tego pytania nie były pokazywane.", histAsked: "Moje pytania do prowadzącej",
+      histShown: "Pytania z sali pokazane wszystkim", histNothing: "W tym ćwiczeniu nie ma zapisanych odpowiedzi.", histErr: "Nie udało się wczytać podsumowania. Spróbuj później.",
+      histGone: "Tego wykładu nie ma już w aplikacji.", histDel: "Usuń historię z tego telefonu", histDelArm: "Kliknij jeszcze raz, aby usunąć historię",
+      histOpen: "Zobacz podsumowanie", histLater: "Podsumowanie znajdziesz też później w „Mój profil”, w „Moje ćwiczenia”.",
       fewer: "mniej niż {0} osób", tooFew: "Za mało osób, żeby pokazać wynik", whole: "Cała grupa", correctTag: "(poprawna)", noSplitData: "Brak danych do podziału dla tego pytania.",
       person1: "osoba", person234: "osoby", person5: "osób"
     },
@@ -315,7 +330,7 @@
       yourAns: "Your answer: ", noAns: "You did not answer.", resSoon: "Results will appear in a moment.",
       correctAns: "Correct answer: ", groupRes: "Results of the whole group. Number of answers: {0}.", solution: "Solution.",
       splitBy: "Split by: ", keepOpen: "Keep this page open.", yourAnswersN: "Your answers: ", of: " of ", answersWord: "answers",
-      eachSaves: "Each answer is saved right away. When you finish, tap Done.", surveyClosed: "Survey closed",
+      eachSaves: "Each answer is saved right away. When you finish, tap Done.", surveyClosed: "Voting is closed",
       groupResults: "Group results", game: "Game", multiNote: "You can select several answers. Each selection is saved right away.",
       pickThenDone: "Choose an answer. Then tap Done.", illus: "Illustration for the question",
       done: "Done", doneArm: "Are you sure? Unanswered: {0}. Tap again",
@@ -333,6 +348,14 @@
       tooMany: "Too many people are signing in from the same network. Wait a minute and refresh the page or switch your phone to mobile data.",
       connErr: "Could not connect to the database. Check your connection and refresh the page.", connLost: "The connection to the database was lost.",
       failTitle: "Something went wrong", reload: "Refresh the page", errEy: "Error", lang: "Language",
+      matchHow: "Tap an event, then a country at the top of the screen. The pair takes the colour of the country. You can change the pairs until you tap Done.", matchPick: "No pair yet", matchNow: "Choose a country at the top", matchFor: "Event {0}. Choose a country.",
+      matchDup: "One country is matched with two events. Each event belongs to a different country.",
+      histTitle: "My exercises", histNote: "Your answers and questions are saved only on this phone. Results of the whole group appear after the lecture ends.",
+      histEmpty: "There are no saved exercises on this phone yet.", histAnswers: "number of answers ", histBack: "← Back to the list", histLoading: "Loading the summary…",
+      histWait: "Results of the whole group will be available after the lecture ends.", histNoRes: "The results of this question were not shown.", histAsked: "My questions to the lecturer",
+      histShown: "Questions from the room shown to everyone", histNothing: "There are no saved answers in this exercise.", histErr: "Could not load the summary. Try again later.",
+      histGone: "This lecture is no longer in the app.", histDel: "Delete the history from this phone", histDelArm: "Tap again to delete the history",
+      histOpen: "See the summary", histLater: "You will also find the summary later in “My profile”, under “My exercises”.",
       fewer: "fewer than {0} people", tooFew: "Too few people to show the result", whole: "Whole group", correctTag: "(correct)", noSplitData: "No split data for this question.",
       person1: "person", person234: "people", person5: "people"
     }
@@ -364,7 +387,7 @@
   function avName(a) { var i = AVATARS.indexOf(a); return i >= 0 ? (UL === "en" ? "Avatar " : "Awatar ") + (i + 1) + ", " + (UL === "en" ? AV_NAMES_EN : AV_NAMES)[i] : "Avatar"; }
   var GUIDE = window.PRZEWODNIK || {};
   GUIDE.poses = Object.assign({ stoi: "pose-stoi.webp", ok: "pose-ok.webp", niewiem: "pose-niewiem.webp", wskazuje: "pose-wskazuje.webp", siedzi: "pose-siedzi.webp" }, GUIDE.poses || {});
-  var POSE = { reveal: "stoi", lobby: "siedzi", intro: "wskazuje", ready: "wskazuje", pause: "siedzi", closed: "niewiem", results: "stoi", saved: "ok", end: "ok" };
+  var POSE = { reveal: "siedzi", lobby: "siedzi", intro: "wskazuje", ready: "wskazuje", pause: "siedzi", closed: "niewiem", results: "siedzi", saved: "ok", end: "ok" };
   GUIDE.lines = Object.assign({
     lobby: "Jesteś w sesji. Zaraz otworzę pierwszą grę.",
     intro: "Nowa gra. Pytanie pojawi się za chwilę.",
@@ -374,7 +397,7 @@
     saved: "Dziękuję, zapisane. Wyniki całej grupy pokażę za chwilę.",
     results: "Tak odpowiedziała cała grupa.",
     reveal: "Tak odpowiedziała cała grupa. Zielony pasek ze znaczkiem ✓ to poprawna odpowiedź.",
-    end: "To wszystko na dziś. Możesz zamknąć tę stronę."
+    end: "To wszystko na dziś. Swoje odpowiedzi i wyniki grupy zobaczysz w „Mój profil”, w „Moje ćwiczenia”."
   }, GUIDE.lines || {});
   GUIDE.linesEn = Object.assign({
     lobby: "You are in the session. I will open the first game in a moment.",
@@ -385,7 +408,7 @@
     saved: "Thank you, saved. I will show the results of the whole group in a moment.",
     results: "This is how the whole group answered.",
     reveal: "This is how the whole group answered. The green bar with ✓ is the correct answer.",
-    end: "That is all for today. You can close this page.",
+    end: "That is all for today. You can see your answers and the group results in “My profile”, under “My exercises”.",
     hi: I18N.en.hi, statsHi: I18N.en.statsHi
   }, GUIDE.linesEn || {});
   GUIDE.lines.hi = I18N.pl.hi; GUIDE.lines.statsHi = I18N.pl.statsHi;
@@ -434,16 +457,21 @@
     var segs = tx(q, "options").map(function (o, i) {
       var c = (x.c && x.c[i]) || 0, pct = Math.round(100 * c / n);
       if (!c) return "";
-      var lab = (tx(q, "options").length > 2 ? LET[i] + " " : "") + pct + "%" + (isCorrect(q, i) ? " ✓" : "");
-      return '<i style="flex:' + c + ";background:" + SERIES[i % SERIES.length] + (SERIES_LIGHT[i % SERIES.length] ? "" : ";color:#fff") + '" title="' + esc(o) + " " + pct + ' %">' + (pct >= 12 ? lab : pct >= 6 ? (tx(q, "options").length > 2 ? LET[i] : pct + "%") : "") + "</i>";
+      var many = tx(q, "options").length > 2, lab = (many ? LET[i] + " " : "") + pct + "%";
+      return '<i style="flex:' + c + ";background:" + SERIES[i % SERIES.length] + (SERIES_LIGHT[i % SERIES.length] ? "" : ";color:#fff") + '" title="' + esc(o) + " " + pct + ' %">' + (pct >= 20 ? lab : pct >= 9 ? (many ? LET[i] : pct + "%") : "") + "</i>";
     }).join("");
-    return '<div class="srow"><p class="sl">' + label + ' <span class="muted">· ' + n + " " + osob(n) + '</span></p><div class="sbar">' + segs + "</div></div>";
+    var nums = tx(q, "options").map(function (o, i) {
+      var c = (x.c && x.c[i]) || 0, pct = Math.round(100 * c / n);
+      return '<span class="' + (isCorrect(q, i) ? "ok" : "") + '"><i style="background:' + SERIES[i % SERIES.length] + '"></i>' + (tx(q, "options").length > 2 ? LET[i] + " " : esc(o) + " ") + pct + "%" + (isCorrect(q, i) ? " ✓" : "") + "</span>";
+    }).join("");
+    return '<div class="srow"><p class="sl">' + label + ' <span class="muted">· ' + n + " " + osob(n) + '</span></p><div class="sbar" aria-hidden="true">' + segs + '</div><p class="snums">' + nums + "</p></div>";
   }
   function stackHtml(q, r, dim) {
     var by = r && r.by && r.by[dim.id];
     if (!by) return '<p class="small muted">' + t("noSplitData") + "</p>";
     var legend = '<div class="legend">' + tx(q, "options").map(function (o, i) {
-      return '<span><i style="background:' + SERIES[i % SERIES.length] + '"></i>' + (tx(q, "options").length > 2 ? LET[i] + ". " : "") + esc(o) + (isCorrect(q, i) ? " <b>" + t("correctTag") + "</b>" : "") + "</span>";
+      var many = tx(q, "options").length > 2;
+      return '<span><i style="background:' + SERIES[i % SERIES.length] + '"></i><span>' + (many ? "<b>" + LET[i] + "</b> " : "") + esc(o) + (isCorrect(q, i) ? ' <b class="okt">✓ ' + t("correctTag").replace(/[()]/g, "") + "</b>" : "") + "</span></span>";
     }).join("") + "</div>";
     return '<div class="stack">' + legend + stackRow("<b>" + t("whole") + "</b>", r, q) + tx(dim, "options").map(function (o, g) {
       return stackRow(esc(groupLabel(dim, g)), by[g] || by[String(g)] || { c: [], n: 0 }, q);
@@ -470,7 +498,7 @@
       "<p><b>Purpose and legal basis.</b> Exercises during the lecture and showing aggregated results, based on your consent (Article 6(1)(a) GDPR). Withdrawing consent does not affect the lawfulness of earlier processing.</p>" +
       "<p><b>Voluntary participation.</b> You may choose not to use the app and you may skip any question. Taking part and your answers do not affect your credit or grade.</p>" +
       "<p><b>Recipients.</b> Google (Firebase; database in Warsaw, sign-in handled in the USA) and GitHub (website hosting, logs visitors' IP addresses). Transfers to the USA take place under the mechanisms used by these providers, including the EU–US Data Privacy Framework.</p>" +
-      "<p><b>How long.</b> Answers to statistical questions, answers in games and questions from the room are deleted when the session ends. Only aggregated results without personal data remain. Nickname, avatar or photo and return code are kept until the end of the semester. You can delete your profile yourself in “My profile”.</p>" +
+      "<p><b>How long.</b> Answers to statistical questions, answers in games and questions from the room are deleted when the session ends. Only aggregated results without personal data remain, and after the lecture you can see them in “My profile”, under “My exercises”. A copy of your answers and questions stays only on your phone, and you can delete it there. Nickname, avatar or photo and return code are kept until the end of the semester. You can delete your profile yourself in “My profile”.</p>" +
       "<p><b>Your rights.</b> Access, rectification, erasure, restriction of processing, data portability and withdrawal of consent. Write to the data protection contact or to the lecturer and give your nickname. You can also lodge a complaint with the President of the Personal Data Protection Office (UODO) in Poland.</p>";
     return '<h2>Twoje dane w aplikacji</h2>' +
       "<p><b>Administrator.</b> " + esc(ADMIN.nazwa || "Uniwersytet Ekonomiczny w Poznaniu") + (ADMIN.adres ? ", " + esc(ADMIN.adres) : "") + ".</p>" +
@@ -480,7 +508,7 @@
       "<p><b>Cel i podstawa.</b> Ćwiczenia na wykładzie i pokazywanie wyników zbiorczych, na podstawie Twojej zgody (art. 6 ust. 1 lit. a RODO). Wycofanie zgody nie wpływa na zgodność z prawem wcześniejszego przetwarzania.</p>" +
       "<p><b>Dobrowolność.</b> Możesz nie korzystać z aplikacji i pominąć każde pytanie. Udział ani odpowiedzi nie wpływają na zaliczenie ani ocenę.</p>" +
       "<p><b>Odbiorcy.</b> Google (Firebase, baza danych w Warszawie, logowanie obsługiwane w USA) oraz GitHub (hosting strony, zapisuje adresy IP odwiedzających). Przekazanie do USA odbywa się na zasadach przewidzianych przez tych dostawców, w tym EU–US Data Privacy Framework.</p>" +
-      "<p><b>Jak długo.</b> Odpowiedzi na pytania statystyczne, odpowiedzi w grach i pytania z sali usuwamy po zakończeniu sesji. Zostają tylko wyniki zbiorcze bez danych osób. Nick, awatar lub zdjęcie i kod powrotu przechowujemy do końca semestru. Profil możesz usunąć sam w „Mój profil”.</p>" +
+      "<p><b>Jak długo.</b> Odpowiedzi na pytania statystyczne, odpowiedzi w grach i pytania z sali usuwamy po zakończeniu sesji. Zostają tylko wyniki zbiorcze bez danych osób, które po zakończeniu wykładu widać w „Mój profil”, w „Moje ćwiczenia”. Kopia Twoich odpowiedzi i pytań zostaje tylko na Twoim telefonie i możesz ją tam usunąć. Nick, awatar lub zdjęcie i kod powrotu przechowujemy do końca semestru. Profil możesz usunąć sam w „Mój profil”.</p>" +
       "<p><b>Twoje prawa.</b> Dostęp do danych, sprostowanie, usunięcie, ograniczenie przetwarzania, przeniesienie danych i wycofanie zgody. Napisz na adres w sprawach ochrony danych albo do prowadzącej i podaj swój nick. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych.</p>";
   }
   function openDataInfo() {
@@ -516,11 +544,11 @@
     var myKey = function () { return "nz:my:" + code + ":" + S.run + ":" + be.uid(); };
     var joinedKey = function () { return "nz:joined:" + code + ":" + S.run + ":" + (S.me ? S.me.pid : ""); };
     function guide(t, big) {
-      var L = (UL === "en" ? GUIDE.linesEn : GUIDE.lines) || {}, img = GUIDE.poses[POSE[t] || "stoi"] || GUIDE.poses.stoi;
+      var L = (UL === "en" ? GUIDE.linesEn : GUIDE.lines) || {}, img = GUIDE.poses[POSE[t] || "siedzi"] || GUIDE.poses.siedzi;
       return '<div class="guide' + (big ? " big" : "") + '"><p>' + esc(L[t] || t) + '</p><img src="' + esc(img) + '" alt=""></div>';
     }
-    function holder(t, title) {
-      return '<div class="holder">' + (title ? '<p class="eyebrow">' + esc(tx(S.lec, "title")) + "</p><h2>" + esc(title) + "</h2>" : "") + guide(t, true) + "</div>";
+    function holder(t, title, text) {
+      return '<div class="holder">' + (title ? '<p class="eyebrow">' + esc(tx(S.lec, "title")) + "</p><h2>" + esc(title) + "</h2>" : "") + (text ? '<p class="htext">' + esc(text) + "</p>" : "") + guide(t, true) + "</div>";
     }
 
     function hero(img, eyebrow, title, tall) {
@@ -639,11 +667,13 @@
         d.innerHTML = '<div class="sheet long" role="dialog" aria-modal="true" aria-labelledby="pf-t"><h2 id="pf-t">' + t("myProfile") + "</h2>" + langToggle() + "<p>" + t("nickLabel") + ": <b>" + esc(S.me.nick) + "</b></p>" +
           '<p class="small muted">' + t("recoverLabel") + '</p><p class="pid">' + esc(S.me.pid) + '</p><button class="btn ghost" id="pfcpy">' + t("copy") + "</button>" + avPicker(sel.av, sel.ph) +
           '<button class="btn" id="pfsave" style="margin-top:14px">' + t("saveAv") + '</button><button class="btn ghost" id="pfclose" style="margin-top:10px">' + t("close") + "</button>" +
+          '<button class="btn dark" id="pfhist" style="margin-top:18px">' + t("histTitle") + "</button>" +
           '<p class="small" style="margin-top:18px"><button class="linkbtn inline" id="pfinfo">' + t("yourData") + "</button></p>" +
           '<button class="btn ghost danger" id="pfdel" style="margin-top:6px">' + (delArm ? t("delArm") : t("del")) + '</button><p class="small" id="pferr"></p></div>';
         d.querySelectorAll("[data-lang]").forEach(function (b) { b.onclick = function () { setLang(b.getAttribute("data-lang")); draw(); render(); }; });
         bindCopy(d.querySelector("#pfcpy"), S.me.pid);
         d.querySelector("#pfinfo").onclick = openDataInfo;
+        d.querySelector("#pfhist").onclick = function () { openHist(); };
         d.querySelector("#pfdel").onclick = function () {
           if (!delArm) { delArm = true; draw(); return; }
           be.deleteProfile(S.me.pid, S.me.nick).then(function () {
@@ -706,7 +736,7 @@
       }).join("");
       html = pair ? '<div class="pair" role="group">' + html + "</div>" : '<div role="group">' + html + "</div>";
       if (enabled) { var st = S.st[q.id]; html += '<p class="qst ' + (st || "") + '">' + (st === "sending" ? t("sending") : st === "ok" ? t("saved") : st === "err" ? t("notSaved") : "") + "</p>"; }
-      else { var m = S.my[q.id]; html += '<p class="small muted">' + (m && m.length ? t("yourAns") + m.map(function (i) { return (tx(q, "options").length > 2 ? LET[i] + ". " : "") + tx(q, "options")[i]; }).join(", ") + "." : t("noAns")) + "</p>"; }
+      else { var m = S.my[q.id]; html += '<p class="small muted">' + (m && m.length ? t("yourAns") + m.map(function (i) { return (tx(q, "options").length > 2 ? LET[i] + ". " : "") + tx(q, "options")[i]; }).join(", ").replace(/[.]$/, "") + "." : t("noAns")) + "</p>"; }
 
       return html;
     }
@@ -714,7 +744,7 @@
       var r = S.sess.res && S.sess.res[q.id], mine = S.my[q.id];
       if (!r) return '<p class="muted">' + t("resSoon") + "</p>";
       var lab = function (arr) { return arr.map(function (i) { return (tx(q, "options").length > 2 ? LET[i] + ". " : "") + tx(q, "options")[i]; }).join(", "); };
-      var fb = q.reveal && q.correct ? '<p class="fb">' + (mine && mine.length ? t("yourAns") + esc(lab(mine)) + ". " : "") + t("correctAns") + esc(lab(q.correct)) + ".</p>" : "";
+      var fb = q.reveal && q.correct ? '<p class="fb">' + (mine && mine.length ? t("yourAns") + esc(dot(lab(mine))) + " " : "") + t("correctAns") + esc(dot(lab(q.correct))) + "</p>" : "";
       return '<p class="small muted">' + t("groupRes", r.n) + (mine ? "" : " " + t("noAns")) + "</p>" + fb + barsHtml(q, r.c, r.n, mine, true) +
         (q.reveal && tx(q, "explain") ? '<div class="note answer"><b>' + t("solution") + "</b> " + esc(tx(q, "explain")) + "</div>" : "") + studentSplit(q, r);
     }
@@ -734,21 +764,22 @@
         '<div class="body">' + guide("lobby", true) + '<p class="muted small center">' + t("keepOpen") + "</p></div>";
       if (s.phase === "pause") return '<div class="body">' + holder("pause", tx(S.lec, "title")) + "</div>";
       var b = it.block;
-      if (it.type === "intro") return '<div class="body">' + holder("intro", tx(b, "title")) + "</div>";
+      if (it.type === "intro") return '<div class="body">' + holder("intro", tx(b, "title"), tx(b, "intro")) + "</div>";
       if (it.type === "group") {
         var qs = b.questions, done = qs.filter(function (q) { return S.my[q.id]; }).length;
         var top = hero(b.image, tx(S.lec, "title"), tx(b, "title"), false);
-        if (s.phase === "ready") return '<div class="body">' + holder("ready", tx(b, "title")) + "</div>";
+        if (s.phase === "ready") return '<div class="body">' + holder("ready", tx(b, "title"), b.mode === "dopasuj" ? tx(b, "lead") : "") + "</div>";
         if (s.phase === "open" && isDone(b.id)) return top + '<div class="body">' + guide("saved", true) + '<p class="center">' + t("yourAnswersN") + "<b>" + done + t("of") + qs.length + "</b>.</p></div>";
+        if (s.phase === "open" && b.mode === "dopasuj") return top + matchView(b, qs, done);
         if (s.phase === "open") return top + '<div class="sticky"><p class="small"><b>' + done + t("of") + qs.length + "</b> " + t("answersWord") + '</p><div class="progress"><i style="width:' + Math.round(100 * done / qs.length) + '%"></i></div></div><div class="body"><p class="lead2">' + esc(tx(b, "lead") || "") + "</p>" +
           qs.map(function (q, i) { return '<div class="q"><p class="num">' + (i + 1) + t("of") + qs.length + '</p><p class="txt">' + esc(tx(q, "text")) + "</p>" + optionBtns(q, true) + "</div>"; }).join("") +
           '<p class="muted small">' + t("eachSaves") + "</p>" + doneBtn(b.id, qs.length - done) + "</div>";
         if (s.phase === "closed") return top + '<div class="body">' + guide("closed") + "<h2>" + t("surveyClosed") + "</h2><p>" + t("yourAnswersN") + "<b>" + done + t("of") + qs.length + "</b>.</p></div>";
-        return hero(b.image, t("groupResults"), tx(b, "title"), false) + '<div class="body">' + guide("results") + qs.map(function (q, i) { return '<div class="q"><p class="num">' + (i + 1) + '</p><p class="txt">' + esc(tx(q, "text")) + "</p>" + resultBlock(q) + "</div>"; }).join("") + "</div>";
+        return hero(b.image, t("groupResults"), tx(b, "title"), false) + '<div class="body">' + guide(b.reveal ? "reveal" : "results") + qs.map(function (q, i) { return '<div class="q"><p class="num">' + (i + 1) + "</p>" + (tx(q, "sub") ? '<p class="qsub">' + esc(tx(q, "sub")) + "</p>" : "") + '<p class="txt">' + esc(tx(q, "text")) + "</p>" + resultBlock(q) + "</div>"; }).join("") + "</div>";
       }
       var q = it.q, head = hero(b.image, t("game"), tx(b, "title"), false);
       var qtext = (tx(b, "lead") ? '<p class="lead2">' + esc(tx(b, "lead")) + "</p>" : "") + (tx(q, "sub") ? '<p class="qsub">' + esc(tx(q, "sub")) + "</p>" : "") +
-        '<p class="txt qbig">' + esc(tx(q, "text")) + "</p>" + (q.image ? '<img class="qimg" src="' + esc(q.image) + '" alt="' + esc(tx(q, "alt") || t("illus")) + '">' : "");
+        '<p class="txt qbig">' + esc(tx(q, "text")) + "</p>" + (tx(q, "image") ? '<img class="qimg" src="' + esc(tx(q, "image")) + '" alt="' + esc(tx(q, "alt") || t("illus")) + '">' : "");
       if (s.phase === "ready") return '<div class="body">' + holder("ready", tx(q, "sub") || tx(b, "title")) + "</div>";
       if (s.phase === "open" && isDone(q.id)) return head + '<div class="body">' + guide("saved", true) + "</div>";
       if (s.phase === "open") {
@@ -760,6 +791,102 @@
       if (s.phase === "closed") return head + '<div class="body">' + guide("closed") + qtext + optionBtns(q, false) + "</div>";
       return hero(b.image, t("groupResults"), tx(b, "title"), false) + '<div class="body">' + guide(q.reveal ? "reveal" : "results") + qtext + resultBlock(q) + "</div>";
     }
+    var MCOL = [["#1b64be", "#fff"], ["#f47230", "#141414"], ["#6a4ce2", "#fff"], ["#f2a600", "#141414"], ["#ee7fac", "#141414"], ["#b8860b", "#141414"]];
+    function mStyle(i) { var c = MCOL[i % MCOL.length]; return "--c:" + c[0] + ";--ct:" + c[1]; }
+    function matchView(b, qs, done) {
+      var opts = tx(qs[0], "options"), order = b.order || opts.map(function (o, i) { return i; });
+      var free = qs.filter(function (q) { return !S.my[q.id]; })[0];
+      if (!S.mSel || !qs.some(function (q) { return q.id === S.mSel; })) S.mSel = (free || qs[0]).id;
+      var selI = qs.map(function (q) { return q.id; }).indexOf(S.mSel), used = {};
+      qs.forEach(function (q, i) { var m = S.my[q.id]; if (m && m.length) (used[m[0]] = used[m[0]] || []).push(i + 1); });
+      var dup = Object.keys(used).some(function (k) { return used[k].length > 1; });
+      var chips = order.map(function (i) {
+        var u = used[i] || [];
+        return '<button class="mc' + (u.length ? " used" : "") + '" style="' + mStyle(i) + '" data-mc="' + i + '"><span class="sw" aria-hidden="true">' + (u.length ? "✓" : "") + "</span>" + esc(opts[i]) + "</button>";
+      }).join("");
+      var evs = qs.map(function (q, i) {
+        var m = S.my[q.id], on = q.id === S.mSel, st = S.st[q.id];
+        return '<button class="mev' + (on ? " on" : "") + (m ? " has" : "") + '"' + (m ? ' style="' + mStyle(m[0]) + '"' : "") + ' data-mev="' + esc(q.id) + '" aria-pressed="' + on + '">' +
+          '<span class="mtop"><span class="mnum">' + (i + 1) + "</span>" + (tx(q, "sub") ? "<b>" + esc(tx(q, "sub")) + "</b>" : "") + "</span>" +
+          '<span class="mtx">' + esc(tx(q, "text")) + "</span>" +
+          '<span class="mto">' + (m ? '<span class="pill">' + esc(opts[m[0]]) + "</span>" : on ? '<span class="pick">' + t("matchNow") + "</span>" : '<span class="pick off">' + t("matchPick") + "</span>") + (st === "sending" ? " …" : st === "err" ? " !" : "") + "</span></button>";
+      }).join("");
+      return '<div class="sticky mbar"><p class="small"><b>' + t("matchFor", selI + 1) + '</b></p><div class="mchips" role="group">' + chips + "</div></div>" +
+        '<div class="body"><p class="lead2">' + esc(tx(b, "lead") || "") + '</p><p class="small muted">' + t("matchHow") + "</p>" + evs +
+        (dup ? '<div class="note yel">' + t("matchDup") + "</div>" : "") +
+        (S.msg ? '<div class="note mag">' + esc(S.msg) + "</div>" : "") +
+        '<p class="muted small">' + t("eachSaves") + "</p>" + doneBtn(b.id, qs.length - done) + "</div>";
+    }
+    function matchPick(i) {
+      var it = S.items[S.sess.cur], qs = it.block.questions, q = qs.filter(function (x) { return x.id === S.mSel; })[0];
+      if (!q) return;
+      var prev = S.my[q.id] && S.my[q.id][0], other = qs.filter(function (x) { return x !== q && S.my[x.id] && S.my[x.id][0] === i; })[0];
+      if (prev === i) return;
+      var jobs = [submit(q, [i])];
+      if (other && prev !== undefined) jobs.push(submit(other, [prev]));
+      var next = qs.filter(function (x) { return !S.my[x.id]; })[0];
+      if (next) S.mSel = next.id;
+      Promise.all(jobs).catch(function () {}); render();
+    }
+
+    /* ---------- historia ćwiczeń na telefonie ---------- */
+    var HKEY = "nz:hist";
+    function histAll() { return store.get(HKEY) || {}; }
+    function histRec(extra) {
+      if (PREVIEW || !S.sess || !S.nick || S.run === null) return;
+      var h = histAll(), k = code + ":" + S.run, e = h[k] || { code: code, run: S.run, lec: S.sess.lecture, at: Date.now(), asked: [] };
+      e.my = S.my; e.lec = S.sess.lecture;
+      if (extra) e.asked = (e.asked || []).concat([extra]).slice(-10);
+      h[k] = e;
+      var keys = Object.keys(h).sort(function (a, b) { return h[b].at - h[a].at; });
+      keys.slice(30).forEach(function (x) { delete h[x]; });
+      store.set(HKEY, h);
+    }
+    function fmtDate(ms) { try { return new Date(ms).toLocaleDateString(UL === "en" ? "en-GB" : "pl-PL", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return ""; } }
+    function openHist(key) {
+      var old = document.getElementById("sheet"); if (old) old.remove();
+      var d = document.createElement("div"); d.id = "sheet"; d.className = "sheetbg";
+      var delArm = false;
+      var close = function () { d.remove(); };
+      var list = function () {
+        var h = histAll(), keys = Object.keys(h).sort(function (a, b) { return h[b].at - h[a].at; });
+        d.innerHTML = '<div class="sheet long" role="dialog" aria-modal="true" aria-labelledby="hs-t"><h2 id="hs-t">' + t("histTitle") + "</h2>" +
+          '<p class="small muted">' + t("histNote") + "</p>" +
+          (keys.length ? keys.map(function (k) { var e = h[k], L = window.WYKLADY[e.lec]; return '<button class="hitem" data-h="' + esc(k) + '"><b>' + esc(L ? tx(L, "title") : e.lec) + '</b><span class="small muted">' + esc(fmtDate(e.at)) + ", " + t("histAnswers") + Object.keys(e.my || {}).length + "</span></button>"; }).join("") : '<p class="muted">' + t("histEmpty") + "</p>") +
+          '<button class="btn ghost" id="hsclose" style="margin-top:14px">' + t("close") + "</button>" +
+          (keys.length ? '<button class="btn ghost danger" id="hsdel" style="margin-top:10px">' + (delArm ? t("histDelArm") : t("histDel")) + "</button>" : "") + "</div>";
+        d.querySelector("#hsclose").onclick = close;
+        var del = d.querySelector("#hsdel"); if (del) del.onclick = function () { if (!delArm) { delArm = true; list(); return; } store.set(HKEY, {}); delArm = false; list(); };
+        d.querySelectorAll("[data-h]").forEach(function (x) { x.onclick = function () { detail(x.getAttribute("data-h")); }; });
+      };
+      var detail = function (k) {
+        var e = histAll()[k], L = e && window.WYKLADY[e.lec];
+        d.innerHTML = '<div class="sheet long" role="dialog" aria-modal="true" aria-labelledby="hs-t"><button class="linkbtn" id="hsback">' + t("histBack") + '</button><h2 id="hs-t">' + esc(L ? tx(L, "title") : (e ? e.lec : "")) + '</h2><p class="small muted">' + esc(e ? fmtDate(e.at) : "") + '</p><div id="hsbody"><p class="muted">' + t("histLoading") + "</p></div></div>";
+        d.querySelector("#hsback").onclick = list;
+        if (!e || !L) { d.querySelector("#hsbody").innerHTML = '<p class="muted">' + t("histGone") + "</p>"; return; }
+        be.getArchive(e.code + "_" + e.run).then(function (a) {
+          var box = d.querySelector("#hsbody"); if (!box) return;
+          var my = e.my || {}, res = (a && a.res) || {};
+          var qs = allQuestions(L).filter(function (q) { return res[q.id] || my[q.id]; });
+          var html = a ? "" : '<div class="note yel">' + t("histWait") + "</div>";
+          html += qs.map(function (q) {
+            var r = res[q.id], mine = my[q.id], lab = function (arr) { return arr.map(function (i) { return (tx(q, "options").length > 2 ? LET[i] + ". " : "") + tx(q, "options")[i]; }).join(", "); };
+            return '<div class="q">' + (tx(q, "sub") ? '<p class="qsub">' + esc(tx(q, "sub")) + "</p>" : "") + '<p class="txt">' + esc(tx(q, "text")) + "</p>" +
+              '<p class="small">' + (mine && mine.length ? t("yourAns") + esc(dot(lab(mine))) : t("noAns")) + (q.reveal && q.correct ? " " + t("correctAns") + esc(dot(lab(q.correct))) : "") + "</p>" +
+              (r ? '<p class="small muted">' + t("groupRes", r.n) + "</p>" + barsHtml(q, r.c, r.n, mine, true) : a ? '<p class="small muted">' + t("histNoRes") + "</p>" : "") +
+              (r && q.reveal && tx(q, "explain") ? '<div class="note answer"><b>' + t("solution") + "</b> " + esc(tx(q, "explain")) + "</div>" : "") + "</div>";
+          }).join("");
+          if (e.asked && e.asked.length) html += '<h3>' + t("histAsked") + "</h3>" + e.asked.map(function (x) { return '<p class="hq">' + esc(x) + "</p>"; }).join("");
+          if (a && a.shown && a.shown.length) html += '<h3>' + t("histShown") + "</h3>" + a.shown.map(function (x) { return '<p class="hq">' + esc(x.text || "") + "</p>"; }).join("");
+          if (!qs.length && !(e.asked && e.asked.length)) html += '<p class="muted">' + t("histNothing") + "</p>";
+          box.innerHTML = html;
+        }).catch(function (er) { console.error(er); var box = d.querySelector("#hsbody"); if (box) box.innerHTML = '<p class="muted">' + t("histErr") + "</p>"; });
+      };
+      d.onclick = function (ev) { if (ev.target === d) close(); };
+      document.body.appendChild(d);
+      if (key && histAll()[key]) detail(key); else list();
+    }
+
     function doneBtn(k, missing) {
       var armed = S.endArmQ === k && missing > 0;
       return '<button class="btn" data-done="' + esc(k) + '" data-missing="' + missing + '" style="margin-top:14px">' + (armed ? t("doneArm", missing) : t("done")) + "</button>";
@@ -770,7 +897,9 @@
 
     function endView() {
       var n = Object.keys(S.my || {}).length;
-      return hero(S.lec.image, t("endEy"), t("thanks"), true) + '<div class="body">' + guide("end") + (n ? '<p class="center">' + t("endCount") + "<b>" + n + "</b>.</p>" : "") + "</div>";
+      var hk = code + ":" + S.run, has = !PREVIEW && histAll()[hk];
+      return hero(S.lec.image, t("endEy"), t("thanks"), true) + '<div class="body">' + guide("end") + (n ? '<p class="center">' + t("endCount") + "<b>" + n + "</b>.</p>" : "") +
+        (has ? '<button class="btn" id="histopen" data-h="' + esc(hk) + '">' + t("histOpen") + "</button>" : "") + "</div>";
     }
 
     function render() {
@@ -802,7 +931,7 @@
       var prev = S.my[q.id];
       S.my[q.id] = choice; S.msg = ""; S.st[q.id] = "sending"; store.set(myKey(), S.my); render();
       return be.answer(code, { qid: q.id, blk: it.block.id, choice: choice }).then(function () {
-        S.st[q.id] = "ok"; render(); say(t("saidSaved"));
+        S.st[q.id] = "ok"; histRec(); render(); say(t("saidSaved"));
       }, function (e) {
         console.error(e);
         if (prev) S.my[q.id] = prev; else delete S.my[q.id];
@@ -830,7 +959,7 @@
         if (qt.length < 3) { document.getElementById("qerr").textContent = t("askShort"); return; }
         document.getElementById("qsend").disabled = true;
         be.ask(code, { text: qt, nick: (S.me && S.me.nick) || "", run: S.run }).then(function () {
-          close(); S.askUntil = Date.now() + 20000; S.askMsg = t("askSent");
+          close(); histRec(qt); S.askUntil = Date.now() + 20000; S.askMsg = t("askSent");
           render();
           var tick = setInterval(function () {
             var w = Math.ceil((S.askUntil - Date.now()) / 1000), bt = document.getElementById("askbtn");
@@ -847,6 +976,9 @@
       var oc = document.getElementById("othercode"); if (oc) oc.onclick = function () { location.search = ""; };
       $app.querySelectorAll("[data-hide]").forEach(function (b) { b.onclick = function () { S.hideShown[b.getAttribute("data-hide")] = 1; render(); }; });
       var mb = document.getElementById("mebtn"); if (mb) mb.onclick = profileSheet;
+      var ho = document.getElementById("histopen"); if (ho) ho.onclick = function () { openHist(ho.getAttribute("data-h")); };
+      $app.querySelectorAll("[data-mev]").forEach(function (x) { x.onclick = function () { S.mSel = x.getAttribute("data-mev"); render(); }; });
+      $app.querySelectorAll("[data-mc]").forEach(function (x) { x.onclick = function () { matchPick(+x.getAttribute("data-mc")); }; });
       $app.querySelectorAll(".opt[data-q]").forEach(function (b) {
         b.onclick = function () {
           var qid = b.getAttribute("data-q"), i = +b.getAttribute("data-i");
@@ -884,7 +1016,7 @@
         var run = s ? (s.run || "") : null;
         if (s && run !== S.run) {
           S.run = run; S.nick = S.me && (PREVIEW || store.get(joinedKey())) ? S.me.nick : null; S.my = PREVIEW ? {} : store.get(myKey()) || {}; S.draft = {}; S.prof = {}; S.done = PREVIEW ? {} : store.get(doneKey()) || {};
-          if (!PREVIEW) be.mine(code).then(function (m) { Object.keys(m).forEach(function (k) { S.my[k] = m[k]; }); store.set(myKey(), S.my); render(); }).catch(function () {});
+          if (!PREVIEW) be.mine(code).then(function (m) { Object.keys(m).forEach(function (k) { S.my[k] = m[k]; }); store.set(myKey(), S.my); if (Object.keys(m).length) histRec(); render(); }).catch(function () {});
         }
         if (s && !langChosen && !PREVIEW) { UL = CL = s.lang === "en" ? "en" : "pl"; document.documentElement.lang = UL; }
         if (PREVIEW && s) { UL = CL = s.lang === "en" ? "en" : "pl"; document.documentElement.lang = UL; }
@@ -947,7 +1079,7 @@
       sel.onchange = function () { kod.value = defCode(sel.value); slang.value = defLang(sel.value); box.innerHTML = ""; };
       var create = function (code, lec, existed) {
         err.textContent = "Przygotowuję sesję…";
-        (existed ? be.updateSession(code, { phase: "end", open: null, openQs: {}, openMulti: [] }) : Promise.resolve()).then(function () { return be.resetSession(code); }).then(function () {
+        (existed ? archiveSession(code, existed).catch(function (e) { console.error(e); }) : Promise.resolve()).then(function () { return existed ? be.updateSession(code, { phase: "end", open: null, openQs: {}, openMulti: [] }) : null; }).then(function () { return be.resetSession(code); }).then(function () {
           return be.createSession(code, { lecture: lec, cur: -1, phase: "lobby", open: null, openQs: {}, openMulti: [], res: {}, shown: [], run: Date.now().toString(36), lang: slang.value });
         }).then(function () { start(code); })
           .catch(function (e) { console.error(e); err.textContent = "Nie udało się utworzyć sesji. Sprawdź reguły bazy i adres e-mail."; });
@@ -964,7 +1096,7 @@
           var fr = document.getElementById("fresh"), armed = false;
           fr.onclick = function () {
             if (!armed) { armed = true; fr.textContent = "Kliknij jeszcze raz: usuń dane i zacznij od zera"; fr.classList.add("danger"); setTimeout(function () { armed = false; fr.textContent = "Zacznij od zera"; fr.classList.remove("danger"); }, 5000); return; }
-            create(code, lec, true);
+            create(code, lec, s);
           };
         }).catch(function (e) { console.error(e); err.textContent = "Nie udało się sprawdzić sesji. Sprawdź połączenie."; });
       };
@@ -1018,16 +1150,21 @@
       var it = P.items[i];
       upd({ cur: i, phase: i < 0 ? "lobby" : it.type === "intro" ? "intro" : "ready", open: null, openQs: {}, openMulti: [], split: null });
     }
-    function nPlayers() { var o = {}; Object.keys(P.players).forEach(function (k) { o[P.players[k].pid || k] = 1; }); return Object.keys(o).length; }
-    function openVote() {
-      var it = P.items[P.sess.cur], qs = it.type === "group" ? it.block.questions : [it.q], m = {};
-      qs.forEach(function (q) { m[q.id] = tx(q, "options").map(function (o, i) { return i; }); });
-      upd({ phase: "open", open: it.type === "group" ? it.block.id : it.q.id, openBlk: it.block.id, openQs: m, openMulti: qs.filter(function (q) { return q.multi; }).map(function (q) { return q.id; }) });
+    function archiveSession(code, s) {
+      if (!s || !s.res || !Object.keys(s.res).length) return Promise.resolve();
+      return be.saveArchive(code + "_" + (s.run || "x"), { lecture: s.lecture, lang: s.lang || "pl", run: s.run || "", res: s.res, shown: (s.shown || []).map(function (x) { return { text: x.text || "" }; }) });
     }
+    function nPlayers() { var o = {}; Object.keys(P.players).forEach(function (k) { o[P.players[k].pid || k] = 1; }); return Object.keys(o).length; }
+    function openPatch(it) {
+      var qs = qsOf(it), m = {};
+      qs.forEach(function (q) { m[q.id] = tx(q, "options").map(function (o, i) { return i; }); });
+      return { phase: "open", open: it.type === "group" ? it.block.id : it.q.id, openBlk: it.block.id, openQs: m, openMulti: qs.filter(function (q) { return q.multi; }).map(function (q) { return q.id; }) };
+    }
+    function openVote() { upd(openPatch(P.items[P.sess.cur])); }
     function closeVote() { upd({ phase: "closed", open: null, openQs: {}, openMulti: [] }); }
     function showResults() {
       if (!P.aReady || !P.pReady) { alertBox("Dane jeszcze się wczytują. Spróbuj za chwilę."); return; }
-      var it = P.items[P.sess.cur], qs = it.type === "group" ? it.block.questions : [it.q], patch = { phase: "results", open: null, openQs: {}, openMulti: [] };
+      var it = P.items[P.sess.cur], qs = qsOf(it), patch = { phase: "results", open: null, openQs: {}, openMulti: [] };
       qs.forEach(function (q) {
         var r = countAnswers(q, P.answers, P.players), dims = profOf(P.lec);
         if (dims.length) { r.by = {}; dims.forEach(function (d) {
@@ -1050,7 +1187,7 @@
 
     function splitDims() {
       var it = P.items[P.sess.cur]; if (!it) return [];
-      var qs = it.type === "group" ? it.block.questions : [it.q];
+      var qs = qsOf(it);
       return profOf(P.lec).filter(function (d) { return !qs.every(function (q) { return q.noSplit && q.noSplit.indexOf(d.id) >= 0; }); });
     }
     function panelSplit(q, r) {
@@ -1072,8 +1209,8 @@
           '<p style="font-size:30px;font-weight:700">Dołączyło: ' + N + "</p>" + (P.showNicks ? '<div class="nicks">' + pls.map(function (x) { return "<span>" + avImg(x, "avs", true) + esc(x.nick) + "</span>"; }).join("") + "</div>" : "") + "</div>" + qrHtml() + "</div>" + gamesHtml(true);
       }
       var b = it.block;
-      var badge = '<p class="phase ' + (s.phase === "open" ? "open" : s.phase === "results" ? "results" : "") + '">' + ({ intro: "Bramka", ready: "Czeka na otwarcie", open: "Głosowanie otwarte", closed: "Głosowanie zamknięte", results: "Wyniki", pause: "Pauza na telefonach" }[s.phase] || s.phase) + "</p>";
-      if (it.type === "intro") return badge + '<p class="eyebrow">' + esc(tx(P.lec, "title")) + "</p><h1>" + esc(tx(b, "title")) + '</h1><p class="lead">' + esc(tx(b, "lead") || "") + '</p><img class="big-img" src="' + esc(b.image) + '" alt="">';
+      var badge = '<p class="phase ' + (s.phase === "open" ? "open" : s.phase === "results" ? "results" : "") + '">' + ({ intro: "Wstęp do gry", ready: "Czeka na otwarcie", open: "Głosowanie otwarte", closed: "Głosowanie zamknięte", results: "Wyniki", pause: "Pauza na telefonach" }[s.phase] || s.phase) + "</p>";
+      if (it.type === "intro") return badge + '<p class="eyebrow">' + esc(tx(P.lec, "title")) + "</p><h1>" + esc(tx(b, "title")) + '</h1><p class="lead">' + esc(tx(b, "intro") || tx(b, "lead") || "") + '</p><img class="big-img" src="' + esc(b.image) + '" alt="">';
       var show = s.phase === "results" || P.live;
       if (it.type === "group") {
         var uids = {}; P.answers.forEach(function (a) { if (P.players[a.uid]) uids[a.uid] = 1; });
@@ -1086,7 +1223,7 @@
       }
       var q = it.q, r2 = s.phase === "results" && s.res && s.res[q.id] ? s.res[q.id] : countAnswers(q, P.answers, P.players);
       return badge + '<p class="eyebrow">' + esc(tx(b, "title")) + "</p>" + (tx(q, "sub") ? '<p class="sub">' + esc(tx(q, "sub")) + "</p>" : "") + "<h1>" + esc(tx(q, "text")) + "</h1>" +
-        (q.image ? '<img class="big-img" src="' + esc(q.image) + '" alt="">' : "") +
+        (tx(q, "image") ? '<img class="big-img" src="' + esc(tx(q, "image")) + '" alt="">' : "") +
         '<p class="lead">Odpowiedzi: <b>' + r2.n + "</b> z " + N + "</p>" +
         (show ? barsHtml(q, r2.c, r2.n, null, s.phase === "results") + panelSplit(q, r2) : '<div class="bars">' + tx(q, "options").map(function (o, i) { return '<div class="bar"><span class="lab">' + (tx(q, "options").length > 2 ? LET[i] + ". " : "") + esc(o) + "</span></div>"; }).join("") + "</div>") +
         (s.phase === "results" && tx(q, "explain") ? '<div class="note" style="font-size:20px;max-width:1100px">' + esc(tx(q, "explain")) + "</div>" : "");
@@ -1098,21 +1235,33 @@
       var b = function (id, label, cls, dis) { return '<button id="' + id + '" class="' + (cls || "") + '"' + (dis ? " disabled" : "") + ">" + label + "</button>"; };
       if (ph === "end") return '<div class="ctrl"><div class="row"><b>Sesja zakończona.</b><span class="sp"></span><span class="small muted">Aby zacząć ponownie, kliknij Zmień sesję.</span></div></div>';
       if (s.cur < 0) return '<div class="ctrl">' + b("next", "Pierwsza gra", "go", !P.items.length) + '<span class="sp"></span><label><input type="checkbox" id="nicks"' + (P.showNicks ? " checked" : "") + "> pokaż nicki</label></div>";
-      var rec = !canVote ? "" : ph === "ready" || ph === "pause" ? "open" : ph === "open" ? "close" : ph === "closed" ? "res" : ph === "results" ? "next" : "";
+      var rec = !it ? "" : it.type === "intro" ? "next" : !canVote ? "" : ph === "ready" || ph === "pause" ? "open" : ph === "open" || ph === "closed" ? "res" : ph === "results" ? "next" : "";
       var B = function (id, label, cls, dis, num) { return '<button id="' + id + '" class="' + (cls || "") + (rec === id && !dis ? " rec" : "") + '"' + (dis ? " disabled" : "") + ">" + (num ? '<span class="n">' + num + "</span>" : "") + label + "</button>"; };
-      return '<div class="ctrl"><div class="row">' + B("prev", "← Wstecz", "ghost", s.cur < 0) +
-        '<div class="flow">' + B("open", "Otwórz", "go", !canVote || ph === "open", 1) +
-        B("close", "Zamknij", "dark", !canVote || ph !== "open", 2) +
-        B("res", P.aReady && P.pReady ? "Pokaż wyniki" : "Wczytuję dane…", "mag", !canVote || ph === "results" || ph === "ready" || !P.aReady || !P.pReady, 3) +
+      return '<div class="ctrl"><p class="hint">' + esc(stepHint(it, ph)) + '</p><div class="row">' + B("prev", "← Wstecz", "ghost", s.cur < 0) +
+        '<div class="flow">' + B("open", "Otwórz głosowanie", "go", !canVote || ph === "open", 1) +
+        B("res", !(P.aReady && P.pReady) ? "Wczytuję dane…" : ph === "open" ? "Zamknij i pokaż wyniki" : "Pokaż wyniki", "mag", !canVote || ph === "results" || ph === "ready" || ph === "pause" || !P.aReady || !P.pReady, 2) +
         B("pause", "Pauza", "ghost", !canVote || ph === "pause" || ph === "open") + "</div>" +
         '<span class="sp"></span>' + B("next", "Dalej →", "go", s.cur >= P.items.length - 1) + "</div>" +
-        '<div class="row sub">' + (ph === "results" && splitDims().length ? '<div class="splitbar"><span>Podział na telefonach</span>' +
+        '<div class="row sub">' + (canVote && ph === "open" ? B("close", "Zamknij bez pokazywania wyników", "ghost small") : "") + (ph === "results" && splitDims().length ? '<div class="splitbar"><span>Podział na telefonach</span>' +
           ['<button data-split="" class="' + (!s.split ? "on" : "") + '">Bez podziału</button>'].concat(splitDims().map(function (d) {
             return '<button data-split="' + esc(d.id) + '" class="' + (s.split === d.id ? "on" : "") + '">' + esc(tx(d, "label") || tx(d, "text")) + "</button>";
           })).join("") + "</div>" : "") +
         '<span class="sp"></span><label><input type="checkbox" id="live"' + (P.live ? " checked" : "") + "> wyniki na bieżąco w panelu</label></div></div>";
     }
 
+    function stepHint(it, ph) {
+      if (!it) return "";
+      var b = it.block, qs = b.questions;
+      if (it.type === "intro") return "Wstęp do gry „" + tx(b, "title") + "”. Studenci czytają go na telefonach. Gdy skończysz go omawiać, kliknij Dalej. Głosowanie otworzy się od razu.";
+      var grp = it.type === "group", idx = grp ? 0 : qs.indexOf(it.q) + 1, last = grp || idx === qs.length;
+      var kind = grp ? (b.mode === "dopasuj" ? "W tej grze studenci łączą wszystkie pary naraz, więc wyniki pokazujesz raz, po całej grze." : "W tej grze wszystkie pytania (" + qs.length + ") są otwarte naraz, więc wyniki pokazujesz raz, po całej grze.")
+        : "Pytanie " + idx + " z " + qs.length + ". W tej grze pytania idą po kolei, więc wyniki pokazujesz po każdym pytaniu.";
+      var step = ph === "pause" && !grp ? "Telefony czekają. Gdy dojdziesz do slajdu z tym pytaniem, kliknij Otwórz głosowanie." : ph === "ready" || ph === "pause" ? "Teraz kliknij Otwórz głosowanie."
+        : ph === "open" ? "Gdy większość odpowie, kliknij Zamknij i pokaż wyniki."
+        : ph === "closed" ? "Teraz kliknij Pokaż wyniki."
+        : ph === "results" ? (last ? "To koniec tej gry. Kliknij Dalej, żeby przejść do następnej gry, albo Pauza, żeby wrócić do prezentacji." : "Po omówieniu wyników kliknij Dalej. Panel zapyta, czy od razu otworzyć pytanie " + (idx + 1) + ", czy dać pauzę i wrócić do slajdów.") : "";
+      return kind + " " + step;
+    }
     function blockStats(b) {
       var res = (P.sess && P.sess.res) || {}, n = b.questions.length, shown = b.questions.filter(function (q) { return res[q.id]; }).length;
       return { n: n, shown: shown };
@@ -1122,10 +1271,11 @@
       P.items.forEach(function (it, i) {
         if (it.block !== b) return;
         if (first < 0) first = i;
-        var qs = it.type === "group" ? it.block.questions : [it.q];
+        var qs = qsOf(it);
         if (unshown < 0 && !qs.every(function (q) { return res[q.id]; })) unshown = i;
       });
-      return unshown >= 0 ? unshown : first;
+      var any = b.questions.some(function (q) { return res[q.id]; });
+      return !any ? first : unshown >= 0 ? unshown : first;
     }
     function gamesHtml(inline) {
       var curB = P.items[P.sess.cur] ? P.items[P.sess.cur].block : null;
@@ -1134,7 +1284,7 @@
         var sel = P.gSel === b.id;
         return '<div role="button" tabindex="0" class="tile' + (sel ? " sel" : "") + (curB === b ? " cur" : "") + (done ? " done" : "") + '" data-tile="' + esc(b.id) + '">' +
           '<img src="' + esc(b.image) + '" alt=""><span class="tn">Gra ' + (k + 1) + "</span><b>" + esc(tx(b, "title")) + "</b>" +
-          '<span class="ts">' + st.n + (st.n === 1 ? " pytanie" : st.n < 5 ? " pytania" : " pytań") + (b.mode === "razem" ? " naraz" : " po kolei") +
+          '<span class="ts">' + st.n + (st.n === 1 ? " pytanie" : st.n < 5 ? " pytania" : " pytań") + (b.mode === "razem" ? " naraz" : b.mode === "dopasuj" ? " do dopasowania" : " po kolei") +
           (st.shown ? " · pokazane " + st.shown + " z " + st.n : "") + (curB === b ? " · teraz" : "") + "</span>" +
           (sel ? '<button class="gstart" data-gstart="1">Zacznij tę grę</button>' : "") + "</div>";
       }).join("");
@@ -1145,11 +1295,22 @@
     function nextStep() {
       if (P.sess.phase === "end") return goTo(0);
       var cur = P.sess.cur, nx = cur + 1;
-      if (cur >= 0 && P.items[nx] && P.items[cur] && P.items[nx].block !== P.items[cur].block) { P.confirmNext = nx; render(); return; }
+      if (P.items[cur] && P.items[cur].type === "intro" && P.items[nx] && P.items[nx].block === P.items[cur].block && P.items[nx].type !== "intro") {
+        upd(Object.assign({ cur: nx, split: null }, openPatch(P.items[nx]))); return;
+      }
+      if (cur >= 0 && P.items[nx] && P.items[cur] && P.items[nx].block !== P.items[cur].block) { P.confirmNext = nx; P.confirmKind = "game"; render(); return; }
+      if (P.items[cur] && P.items[cur].type === "q" && P.items[nx] && P.items[nx].block === P.items[cur].block && P.sess.phase === "results") { P.confirmNext = nx; P.confirmKind = "q"; render(); return; }
       goTo(nx);
     }
     function confirmHtml() {
       var cur = P.items[P.sess.cur], nx = P.items[P.confirmNext];
+      if (P.confirmKind === "q") {
+        var qs = cur.block.questions, k = qs.indexOf(nx.q) + 1;
+        return '<div class="goverlay" id="cov"><div class="games confirm"><p class="eyebrow">' + esc(tx(cur.block, "title")) + " · pytanie " + (k - 1) + " z " + qs.length + " za Tobą</p>" +
+          "<h2>Otworzyć od razu pytanie " + k + "?</h2>" +
+          '<p class="small muted">Jeśli teraz wracasz do slajdów, wybierz pauzę. Telefony pokażą ekran oczekiwania, a pytanie ' + k + " otworzysz przyciskiem Otwórz głosowanie, gdy dojdziesz do jego slajdu.</p>" +
+          '<div class="cbtns"><button class="cgo" id="cyes">Tak, otwórz pytanie ' + k + '</button><button class="cno" id="cno">Nie, pauza i wracam do slajdów</button><button class="cno" id="ccancel">Anuluj</button></div></div></div>';
+      }
       return '<div class="goverlay" id="cov"><div class="games confirm"><p class="eyebrow">Koniec gry „' + esc(tx(cur.block, "title")) + '”</p>' +
         "<h2>Czy chcesz zacząć nową grę „" + esc(tx(nx.block, "title")) + "”?</h2>" +
         '<p class="small muted">Jeśli nie, telefony przejdą w pauzę, a Ty wrócisz do prezentacji. Następną grę wybierzesz później przyciskiem „Gry” albo „Dalej”.</p>' +
@@ -1228,8 +1389,8 @@
         if (open) {
           html += '<div class="sgl">' + P.items.map(function (it, i) {
             if (it.block !== b) return "";
-            var qs = it.type === "group" ? it.block.questions : [it.q], shown = qs.every(function (q) { return res[q.id]; });
-            var label = it.type === "group" ? "Wszystkie " + qs.length + " pytania naraz" : (tx(it.q, "sub") || tx(it.q, "text"));
+            var qs = qsOf(it), shown = it.type === "intro" ? i < s.cur : qs.every(function (q) { return res[q.id]; });
+            var label = it.type === "intro" ? "Wstęp do gry" : it.type === "group" ? (it.block.mode === "dopasuj" ? "Dopasowanie, " + qs.length + " pary naraz" : "Wszystkie " + qs.length + (qs.length >= 2 && qs.length <= 4 ? " pytania" : " pytań") + " naraz") : (tx(it.q, "sub") || tx(it.q, "text"));
             return '<button class="sq' + (i === s.cur ? " cur" : "") + (shown ? " shown" : "") + '" data-go="' + i + '"><span class="dot"></span><span>' + esc(label.length > 56 ? label.slice(0, 54) + "…" : label) + "</span></button>";
           }).join("") + "</div>";
         }
@@ -1299,8 +1460,8 @@
         var fb = function () { var ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); ok(); } catch (e) { msg.textContent = "Nie udało się skopiować."; } ta.remove(); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, fb); else fb();
       });
-      on("cyes", function () { var nx = P.confirmNext; P.confirmNext = null; goTo(nx); });
-      on("cno", function () { P.confirmNext = null; upd({ phase: "pause", open: null, openQs: {}, openMulti: [], split: null }); render(); });
+      on("cyes", function () { var nx = P.confirmNext; P.confirmNext = null; if (P.confirmKind === "q") upd(Object.assign({ cur: nx, split: null }, openPatch(P.items[nx]))); else goTo(nx); });
+      on("cno", function () { var nx = P.confirmNext; P.confirmNext = null; if (P.confirmKind === "q") upd({ cur: nx, phase: "pause", open: null, openQs: {}, openMulti: [], split: null }); else upd({ phase: "pause", open: null, openQs: {}, openMulti: [], split: null }); render(); });
       on("ccancel", function () { P.confirmNext = null; render(); });
       on("gbtn", function () { P.gOpen = !P.gOpen; P.gSel = null; render(); });
       on("gclose", function () { P.gOpen = false; P.gSel = null; render(); });
@@ -1331,7 +1492,8 @@
       on("end", function () {
         if (!P.endArm) { P.endArm = true; render(); setTimeout(function () { P.endArm = false; render(); }, 5000); return; }
         P.endArm = false;
-        upd({ phase: "end", open: null, openQs: {}, openMulti: [], split: null }).then(function () { return be.resetSession(P.code); }).catch(function (e) { console.error(e); });
+        archiveSession(P.code, P.sess).catch(function (e) { console.error(e); alertBox("Nie udało się zapisać podsumowania dla studentów. Sesja i tak się zakończy."); })
+          .then(function () { return upd({ phase: "end", open: null, openQs: {}, openMulti: [], split: null }); }).then(function () { return be.resetSession(P.code); }).catch(function (e) { console.error(e); });
       });
       $app.querySelectorAll("[data-split]").forEach(function (x) { x.onclick = function () { var v = x.getAttribute("data-split"); upd({ split: v || null }); }; });
       on("back", function () { preview(null); try { sessionStorage.removeItem("nz:hostcode"); } catch (e) {} [P.unS, P.unP, P.unA, P.unQ].forEach(function (u) { if (u) u(); }); P.aKey = null; P.sess = null; setup(); });

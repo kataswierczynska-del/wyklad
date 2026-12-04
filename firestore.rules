@@ -1,5 +1,5 @@
 rules_version = '2';
-// Reguły bazy dla aplikacji „Wykład na żywo”. Wersja z 4 grudnia 2026 (po testach bezpieczeństwa).
+// Reguły bazy dla aplikacji „Wykład na żywo”. Wersja z 4 grudnia 2026, wieczór (podsumowania sesji).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -47,6 +47,12 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid;
       allow delete: if isHost() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // podsumowanie sesji po zakończeniu: tylko wyniki zbiorcze, odczyta je ktoś, kto zna identyfikator
+    match /archives/{aid} {
+      allow get: if signedIn();
+      allow list, write: if isHost();
     }
 
     match /sessions/{sid} {
