@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Umowa zlecenia na filmy. Ćwiczenie</title>
+<style>
+html{background:#E9E8E3}
+body{margin:0;padding:24px 16px 0;font:16px/1.6 Arial,Helvetica,sans-serif;color:#141414;overflow-x:clip}
+@media (prefers-color-scheme:dark){html{background:#121212}body{color:#ECECE7}}
+/* Ćwiczenie „Umowa zlecenia na filmy dla kawiarni”. Wszystkie reguły w obrębie .uk, żeby nie kolidowały z aplikacją. */
+.uk{--uk-bg:#E9E8E3;--uk-paper:#FAFAF7;--uk-ink:#141414;--uk-mid:#4A4A46;--uk-soft:#5E5E58;--uk-line:#D6D6CF;--uk-g:#007A3D;--uk-gl:#E3F1E8;--uk-m:#B5266B;--uk-ml:#F7E1EB;--uk-u:#8A6200;--uk-yl:#FDF4D3;--uk-bar:#141414;--uk-bart:#FAFAF7;--uk-barm:#F2C200;
+  color:var(--uk-ink);font:16px/1.6 Arial,Helvetica,sans-serif;text-align:left;overflow-wrap:break-word}
+@media (prefers-color-scheme:dark){.uk:not(.uk-jasny){--uk-bg:#121212;--uk-paper:#1C1C1A;--uk-ink:#ECECE7;--uk-mid:#C4C4BD;--uk-soft:#A8A8A1;--uk-line:#3A3A36;--uk-g:#5FD08F;--uk-gl:#16301F;--uk-m:#F07AAE;--uk-ml:#3A1A29;--uk-u:#F2C200;--uk-yl:#3A3210;--uk-bar:#2A2A27;--uk-bart:#ECECE7;--uk-barm:#F2C200}}
+.uk *{box-sizing:border-box;min-width:0}
+.uk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.uk-intro{max-width:860px;margin:0 auto;padding:8px 0 4px;color:var(--uk-mid)}
+.uk-intro p{margin:0 0 10px;max-width:68ch}
+.uk-legend{display:flex;flex-wrap:wrap;gap:10px 22px;margin:12px 0 4px;font-size:14px;color:var(--uk-mid)}
+.uk-legend span{display:inline-flex;align-items:center;gap:8px}
+.uk-legend svg{color:var(--uk-m)}
+.uk-chip{display:inline-block;width:30px;height:12px;border-bottom:2px dashed var(--uk-u)}
+.uk-chip.uk-ch{border-bottom:2px solid var(--uk-ink)}
+.uk-sheet,.uk-res{max-width:860px;margin:14px auto 18px;background:var(--uk-paper);border:1px solid var(--uk-line);border-radius:4px;padding:clamp(18px,5vw,60px) clamp(14px,5vw,64px)}
+.uk-h2{text-align:center;font-size:22px;margin:0 0 4px;letter-spacing:.5px}
+.uk-sub{text-align:center;color:var(--uk-soft);font-size:14px;margin:0 0 22px}
+.uk-h3{font-size:16px;text-align:center;margin:26px 0 8px}
+.uk-h3 small{display:block;font-weight:400;color:var(--uk-mid);font-size:15px}
+.uk-n{font-weight:700;margin-right:6px}
+.uk-pl p,.uk-cl p{margin:0}
+.uk-pl{padding:6px 8px;margin:0 0 8px}
+.uk-cl{position:relative;margin:0 0 8px;padding:6px 52px 6px 8px;border-left:4px solid transparent;border-radius:2px}
+.uk-cl.uk-flagged{background:var(--uk-ml);border-left-color:var(--uk-m)}
+.uk-fl{position:absolute;right:0;top:0;width:44px;height:44px;border:0;background:none;border-radius:6px;cursor:pointer;color:var(--uk-soft);display:grid;place-items:center;padding:0}
+.uk-fl svg{width:22px;height:22px}
+.uk-fl:hover{background:var(--uk-line)}
+.uk-fl:focus-visible{outline:3px solid var(--uk-g);outline-offset:-3px}
+.uk-cl.uk-flagged .uk-fl{color:var(--uk-m)}
+.uk-fl.uk-off{color:var(--uk-line)}
+.uk-fl:disabled{cursor:default}
+.uk-why{display:none;margin:8px 0 2px;font-size:14px;color:var(--uk-mid)}
+.uk-cl.uk-flagged .uk-why{display:block}
+.uk-why input{display:block;width:100%;margin-top:4px;font:16px Arial,Helvetica,sans-serif;padding:8px 10px;border:1px solid var(--uk-m);border-radius:4px;background:var(--uk-paper);color:var(--uk-ink)}
+.uk-pk{color:var(--uk-ink);border-bottom:2px dashed var(--uk-u);padding:0 1px;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.uk-pk::after{content:" \25BE";color:var(--uk-soft);font-size:13px}
+.uk-pk:hover,.uk-pk[aria-expanded=true]{background:var(--uk-yl)}
+.uk-pk.uk-changed{border-bottom:2px solid var(--uk-ink)}
+.uk-pk:focus-visible{outline:3px solid var(--uk-g);outline-offset:1px}
+.uk-locked .uk-pk{cursor:default}
+.uk-locked .uk-pk::after{content:""}
+.uk-opts{margin:-2px 0 14px 8px;border:2px solid var(--uk-u);border-radius:6px;overflow:hidden;background:var(--uk-paper)}
+.uk-opts[hidden]{display:none}
+.uk-lim{margin:0;padding:10px 14px;font-size:14px;background:var(--uk-bg);color:var(--uk-mid)}
+.uk-lim[hidden]{display:none}
+.uk-opts button{display:block;width:100%;min-height:44px;text-align:left;font:15px/1.45 Arial,Helvetica,sans-serif;color:var(--uk-ink);background:none;border:0;border-top:1px solid var(--uk-line);padding:10px 14px;cursor:pointer}
+.uk-opts button:first-of-type{border-top:0}
+.uk-opts button:hover,.uk-opts button[aria-checked=true]{background:var(--uk-yl)}
+.uk-opts button[aria-checked=true]{font-weight:700}
+.uk-opts button:disabled{color:var(--uk-soft);cursor:not-allowed;background:none}
+.uk-opts button:focus-visible{outline:3px solid var(--uk-g);outline-offset:-3px}
+.uk-tag{display:block;margin-top:2px;font-size:12px;font-weight:700;color:var(--uk-soft);letter-spacing:.2px}
+.uk-sign{display:flex;justify-content:space-between;gap:24px;margin-top:36px;color:var(--uk-soft);font-size:14px}
+.uk-sign div{flex:1;border-top:1px solid var(--uk-line);padding-top:6px;text-align:center}
+.uk-bar{position:-webkit-sticky;position:sticky;bottom:0;z-index:5;background:var(--uk-bar);color:var(--uk-bart);padding:8px 14px calc(8px + env(safe-area-inset-bottom));max-width:860px;margin:0 auto;border-radius:8px 8px 0 0;box-shadow:0 -6px 18px -10px rgba(0,0,0,.4)}
+.uk-in{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.uk-st{flex:1 1 auto;font-size:14px;white-space:nowrap}
+.uk-msg{flex-basis:100%;order:3;font-size:14px;color:var(--uk-barm)}
+.uk-msg:empty{margin:0;padding:0}
+.uk-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.uk-q{font-size:14px;max-width:26ch}
+.uk-btn{font:700 15px Arial,Helvetica,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:2px solid #007A3D;cursor:pointer;background:#007A3D;color:#fff}
+.uk-btn:disabled{opacity:.6;cursor:default}
+.uk-btn.uk-ghost{background:transparent;color:var(--uk-bart);border-color:var(--uk-soft)}
+.uk-btn:focus-visible{outline:3px solid var(--uk-barm);outline-offset:2px}
+.uk-res .uk-btn.uk-ghost{color:var(--uk-ink)}
+.uk-res .uk-btn:focus-visible{outline-color:var(--uk-g)}
+.uk-res[hidden]{display:none}
+.uk-res:focus{outline:none}
+.uk-res h2{font-size:clamp(22px,3.4vw,30px);line-height:1.15;margin:0 0 6px}
+.uk-res h3{font-size:18px;margin:30px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--uk-ink)}
+.uk-bilans{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:14px 16px;border:2px solid var(--uk-ink);border-radius:8px;margin:6px 0 8px}
+.uk-bilans b{font-size:42px;line-height:1}
+.uk-bilans span{color:var(--uk-mid)}
+.uk-count{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.uk-count span{background:var(--uk-bg);border-radius:20px;padding:4px 12px;font-size:14px}
+.uk-rank{margin:8px 0 14px;padding-left:24px}
+.uk-rank li{padding:2px 0}
+.uk-rank li span{display:inline-block;min-width:12ch}
+.uk-item{border:1px solid var(--uk-line);border-radius:6px;margin:0 0 12px;overflow:hidden}
+.uk-hd{padding:10px 14px;font-weight:700;background:var(--uk-yl)}
+.uk-hd>span:last-child{display:block;font-weight:400;color:var(--uk-mid)}
+.uk-hd .uk-ref{font-weight:400;color:var(--uk-mid);font-size:14px}
+.uk-hd em{font-style:normal;font-size:13px;font-weight:700;padding:1px 8px;border-radius:10px;margin-left:6px;background:var(--uk-bg);color:var(--uk-mid)}
+.uk-hd em.uk-zm{background:var(--uk-paper);color:var(--uk-ink);border:1px solid var(--uk-ink)}
+.uk-hd i,.uk-pt{font-style:normal;font-weight:700;float:right;margin-left:10px}
+.uk-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.uk-two div{padding:10px 14px;font-size:15px}
+.uk-two div+div{border-left:1px solid var(--uk-line)}
+.uk-two b{display:block;font-size:13px;letter-spacing:.3px;margin-bottom:2px}
+.uk-note{padding:12px 14px;border-left:4px solid var(--uk-u);background:var(--uk-yl);margin:0 0 10px;border-radius:0 6px 6px 0;font-size:15px}
+.uk-flagc{padding:12px 14px;border-left:4px solid var(--uk-m);background:var(--uk-ml);margin:0 0 10px;border-radius:0 6px 6px 0;font-size:15px}
+.uk-flagc.uk-zero,.uk-flagc.uk-plain,.uk-flagc.uk-mild{background:var(--uk-bg);border-left-color:var(--uk-soft)}
+.uk-flagc q{display:block;color:var(--uk-mid);font-style:italic;margin-bottom:6px;quotes:none}
+.uk-flagc q b{font-style:normal}
+.uk-own{display:block;font-size:14px;color:var(--uk-mid);margin-top:6px}
+.uk-scen{border-top:1px solid var(--uk-line);padding:12px 0}
+.uk-scen b{display:block;margin-bottom:4px}
+@media (max-width:600px){.uk-two{grid-template-columns:minmax(0,1fr)}.uk-two div+div{border-left:0;border-top:1px solid var(--uk-line)}.uk-btn{padding:0 12px;font-size:14px}.uk-sheet,.uk-res{border-left:0;border-right:0;border-radius:0}}
+@media (prefers-reduced-motion:reduce){.uk *{transition:none!important;animation:none!important}}
+.uk-h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 12px;color:var(--uk-ink)}
+.uk-lang{max-width:860px;margin:0 auto 10px;display:flex;justify-content:flex-end;gap:6px}
+.uk-lang button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;font:700 14px Arial,Helvetica,sans-serif;color:var(--uk-ink);background:var(--uk-paper);border:2px solid var(--uk-line);border-radius:22px;cursor:pointer}
+.uk-lang button[aria-pressed=true]{border-color:var(--uk-ink)}
+.uk-lang button:focus-visible{outline:3px solid var(--uk-g);outline-offset:2px}
+.uk-flag{width:24px;height:15px;border-radius:2px;flex:none}
+
+</style>
+</head>
+<body>
+<div id="cwiczenie"></div>
+<script>/* Ćwiczenie „Umowa zlecenia na filmy dla kawiarni”. Moduł wspólny dla strony samodzielnej i aplikacji Wykład na żywo.
+   Ten plik zawiera treść umowy, warianty do negocjacji i obsługę ekranu. Komentarze, scenariusze i punkty są w umowa-klucz.js.
+   window.UmowaReels.mount(element, opcje) rysuje ćwiczenie. Opis opcji jest przy funkcji mount. */
+(function () {
+  "use strict";
+  var WERSJA = 2;
+  var LIMIT_ZMIAN = 6, LIMIT_FLAG = 4;
+
+  /* ---------- warianty do negocjacji: t nazwa, d indeks propozycji Kawiarni, o brzmienia */
+  var P = {
+    osobiste: { t: "Kto wykonuje zlecenie", d: 0, o: [
+      "osobiście, przy czym może powierzyć wykonanie montażu osobie trzeciej, za której działania odpowiada jak za własne",
+      "osobiście",
+      "osobiście albo przez zastępcę, o którym niezwłocznie zawiadomi Kawiarnię"] },
+    ai: { t: "Narzędzia AI", d: 0, o: [
+      "może korzystać z dostępnych narzędzi, w tym z narzędzi generatywnej sztucznej inteligencji, i oświadcza, że przysługują mu autorskie prawa majątkowe do całości filmów",
+      "może korzystać z narzędzi sztucznej inteligencji, a o każdym ich użyciu do tworzenia treści filmu, a nie tylko do czynności technicznych, takich jak napisy, poprawa dźwięku i kadrowanie, informuje Kawiarnię",
+      "nie korzysta z narzędzi generatywnej sztucznej inteligencji",
+      "może korzystać z narzędzi sztucznej inteligencji, jeżeli ich regulaminy pozwalają na użytek komercyjny, i odpowiada za to, że wygenerowane elementy nie naruszają praw osób trzecich"] },
+    platnosc: { t: "Termin zapłaty", d: 0, o: [
+      "za każdy miesiąc w terminie 14 dni od dnia przyjęcia ostatniego filmu z tego miesiąca",
+      "za każdy miesiąc w terminie 14 dni od doręczenia rachunku wystawionego po przekazaniu ostatniego filmu z tego miesiąca",
+      "łącznie za cały okres umowy, w terminie 30 dni od jej zakończenia",
+      "za każdy miesiąc w terminie 14 dni od doręczenia rachunku, który Zleceniobiorca wystawia po przyjęciu wszystkich filmów z tego miesiąca i przekazaniu plików źródłowych"] },
+    forma: { t: "Przeniesienie praw czy licencja", d: 0, o: [
+      "przenosi na Kawiarnię autorskie prawa majątkowe do filmów",
+      "udziela Kawiarni licencji wyłącznej na korzystanie z filmów",
+      "udziela Kawiarni licencji na korzystanie z filmów"] },
+    pola: { t: "Pola eksploatacji", d: 0, o: [
+      "na wszystkich znanych w chwili zawarcia umowy polach eksploatacji, w szczególności w internecie",
+      "w zakresie publikacji na profilach Kawiarni w serwisach Instagram i TikTok",
+      "w zakresie utrwalania i zwielokrotniania techniką cyfrową, publicznego udostępniania w internecie w taki sposób, aby każdy mógł mieć do nich dostęp w miejscu i czasie przez siebie wybranym, oraz publicznego wyświetlania w lokalu Kawiarni",
+      "w zakresie utrwalania i zwielokrotniania techniką cyfrową, publicznego udostępniania w internecie w taki sposób, aby każdy mógł mieć do nich dostęp w miejscu i czasie przez siebie wybranym, publicznego wyświetlania w lokalu Kawiarni, a także w materiałach drukowanych i w reklamie zewnętrznej, w tym na ekranach w przestrzeni publicznej"] },
+    moment: { t: "Od kiedy działa przeniesienie albo licencja", d: 0, o: [
+      "z chwilą przekazania Kawiarni pliku z filmem",
+      "z chwilą przyjęcia filmu przez Kawiarnię",
+      "z chwilą zapłaty wynagrodzenia za miesiąc, w którym film przekazano"] },
+    zalezne: { t: "Zmiany w filmach", d: 0, o: [
+      "może dostosowywać filmy do wymogów poszczególnych serwisów i kampanii, w tym zmieniać ich długość, napisy i ścieżkę dźwiękową, a także zlecać takie czynności innym osobom",
+      "może zmieniać format i proporcje obrazu filmów oraz dodawać do nich napisy, a inne zmiany wymagają zgody Zleceniobiorcy",
+      "może wprowadzać zmiany w filmach wyłącznie za zgodą Zleceniobiorcy"] },
+    autorstwo: { t: "Oznaczenie autorstwa", d: 0, o: [
+      "może publikować filmy pod własną marką, bez podawania nazwiska Zleceniobiorcy",
+      "oznacza autora filmu w opisie publikacji, podając konto Zleceniobiorcy w serwisie",
+      "oznacza autora filmu, jeżeli pozwalają na to warunki techniczne publikacji"] },
+    portfolio: { t: "Portfolio", d: 0, o: [
+      "może pokazywać fragmenty filmów, nie dłuższe niż 15 sekund, w swoim portfolio, za uprzednią zgodą Kawiarni",
+      "może pokazywać filmy w swoim portfolio po ich opublikowaniu przez Kawiarnię",
+      "może pokazywać filmy w swoim portfolio"] },
+    kara: { t: "Kara za opóźnienie", d: 0, o: [
+      "zapłaci karę umowną w wysokości 5% wynagrodzenia miesięcznego za każdy dzień opóźnienia w przekazaniu każdego filmu",
+      "zapłaci karę umowną w wysokości 5% wynagrodzenia miesięcznego za każdy dzień opóźnienia w przekazaniu każdego filmu, łącznie nie więcej niż 25% wynagrodzenia za miesiąc, którego dotyczą opóźnione filmy",
+      "odpowiada na zasadach ogólnych"] },
+    wady: { t: "Film, który nie odpowiada umowie", d: 0, o: [
+      "Kawiarnia może odmówić jego przyjęcia, a Zleceniobiorca przygotuje nowy film w terminie 3 dni",
+      "Kawiarnia wskazuje, czym film odbiega od harmonogramu i wskazówek przekazanych przed nagraniem, a Zleceniobiorca usuwa te niezgodności w terminie 3 dni od ich wskazania",
+      "Kawiarnia może obniżyć wynagrodzenie za ten film o kwotę odpowiadającą wadzie"] },
+    wypowiedzenie: { t: "Wypowiedzenie", d: 0, o: [
+      "Każda ze stron może wypowiedzieć umowę z zachowaniem dwutygodniowego okresu wypowiedzenia. W takim wypadku Zleceniobiorcy przysługuje wynagrodzenie za filmy przyjęte do dnia rozwiązania umowy",
+      "Każda ze stron może wypowiedzieć umowę z zachowaniem miesięcznego okresu wypowiedzenia, ze skutkiem na koniec miesiąca kalendarzowego",
+      "Żadna ze stron nie może wypowiedzieć umowy przed przekazaniem ostatniego filmu przewidzianego w harmonogramie, chyba że z ważnych powodów",
+      "Do wypowiedzenia umowy stosuje się przepisy Kodeksu cywilnego o zleceniu"] }
+  };
+  /* kolejność do zapisu odpowiedzi w aplikacji; nie zmieniać bez podniesienia WERSJA */
+  var PICK_IDS = ["osobiste", "ai", "platnosc", "forma", "pola", "moment", "zalezne", "autorstwo", "portfolio", "kara", "wady", "wypowiedzenie"];
+  var FIX_IDS = ["przedmiot", "wskazowki", "gotowosc", "koszty", "przyjecie", "materialy", "kwota", "wszystko", "godziny", "wczesniejsze", "osobisteprawa", "gwarancja", "wizerunek", "poufnosc", "karaNDA", "konkurencja", "formaty", "straty", "rozwiazanie", "sprzet", "zaplataRozw", "pismo"];
+
+  /* ---------- treść umowy: f zapis stały z flagą, x tekst, {id} miejsce do negocjacji */
+  var UMOWA = [
+    { h: "§ 1", t: "Przedmiot umowy", u: [
+      { f: "przedmiot", x: "Zleceniobiorca w trzech kolejnych miesiącach kalendarzowych następujących po zawarciu umowy przygotowuje osiem krótkich filmów (Reels) miesięcznie o Kawiarni, jej ofercie i wydarzeniach, według harmonogramu uzgadnianego na początku każdego miesiąca, dalej „filmy”." },
+      { f: "wskazowki", x: "Kawiarnia może wydawać Zleceniobiorcy wskazówki co do treści i sposobu wykonania filmów." },
+      { f: "gotowosc", x: "Harmonogram może zostać uzupełniony o nagranie wydarzenia w lokalu Kawiarni, o którym Kawiarnia zawiadomi Zleceniobiorcę co najmniej 24 godziny wcześniej. Film z takiego wydarzenia zalicza się do liczby filmów, o której mowa w ust. 1." }] },
+    { h: "§ 2", t: "Sposób wykonania", u: [
+      { x: "Zleceniobiorca wykonuje zlecenie {osobiste}." },
+      { x: "Przy nagrywaniu i montażu Zleceniobiorca {ai}." },
+      { f: "koszty", x: "Wynagrodzenie, o którym mowa w § 3 ust. 1, obejmuje wszystkie koszty poniesione przez Zleceniobiorcę w związku z wykonaniem umowy." },
+      { f: "przyjecie", x: "Przyjęcie filmu następuje przez jego publikację na profilu Kawiarni albo przez oświadczenie Kawiarni przesłane pocztą elektroniczną." },
+      { f: "materialy", x: "Razem z filmem Zleceniobiorca przekazuje Kawiarni pliki źródłowe, w tym niewykorzystane ujęcia i projekt montażowy." }] },
+    { h: "§ 3", t: "Wynagrodzenie", u: [
+      { f: "kwota", x: "Za wykonanie zlecenia Zleceniobiorcy przysługuje wynagrodzenie 800 zł brutto za każdy miesiąc, łącznie 2400 zł brutto." },
+      { x: "Wynagrodzenie jest płatne {platnosc}." },
+      { f: "wszystko", x: "Wynagrodzenie, o którym mowa w ust. 1, obejmuje wynagrodzenie za korzystanie z filmów na każdym z pól eksploatacji, o których mowa w § 4." },
+      { f: "godziny", x: "Zleceniobiorca potwierdza liczbę godzin wykonania zlecenia w zestawieniu przesyłanym Kawiarni pocztą elektroniczną na koniec każdego miesiąca." }] },
+    { h: "§ 4", t: "Prawa autorskie", u: [
+      { x: "Zleceniobiorca {forma} {pola}." },
+      { x: "Skutek, o którym mowa w ust. 1, następuje {moment}." },
+      { x: "Kawiarnia {zalezne}." },
+      { x: "Kawiarnia {autorstwo}." },
+      { x: "Zleceniobiorca {portfolio}." },
+      { f: "wczesniejsze", x: "Zleceniobiorca może wykorzystywać w filmach elementy, które stworzył wcześniej, w szczególności własną czołówkę i oprawę graficzną. Postanowienia ust. 1 obejmują filmy w całości." },
+      { f: "osobisteprawa", x: "Zleceniobiorca zobowiązuje się nie wykonywać autorskich praw osobistych do filmów w sposób, który utrudniałby Kawiarni korzystanie z nich." },
+      { f: "gwarancja", x: "Zleceniobiorca oświadcza, że filmy nie naruszają praw osób trzecich, i zwalnia Kawiarnię z odpowiedzialności z tego tytułu." },
+      { f: "wizerunek", x: "Kawiarnia uzyskuje zgody osób, które mają być widoczne w filmach, na rozpowszechnianie ich wizerunku. Zleceniobiorca może odmówić nagrania osoby, która takiej zgody nie wyraziła." }] },
+    { h: "§ 5", t: "Poufność i konkurencja", u: [
+      { f: "poufnosc", x: "Zleceniobiorca zachowuje w poufności informacje o Kawiarni, które nie są publicznie dostępne, w szczególności o planowanych promocjach i wydarzeniach, w czasie trwania umowy i przez rok po jej zakończeniu. Obowiązek nie dotyczy informacji, których ujawnienia wymagają przepisy prawa." },
+      { f: "karaNDA", x: "Za naruszenie obowiązku, o którym mowa w ust. 1, Zleceniobiorca zapłaci karę umowną w wysokości trzykrotności wynagrodzenia miesięcznego. Zastrzeżenie kary nie wyłącza dochodzenia odszkodowania na zasadach ogólnych." },
+      { f: "konkurencja", x: "Przez sześć miesięcy od zakończenia umowy Zleceniobiorca nie przygotowuje filmów promocyjnych dla innych kawiarni działających w Poznaniu." },
+      { f: "formaty", x: "Zleceniobiorca nie wykorzystuje w pracy dla innych podmiotów koncepcji i formatów filmów opracowanych w ramach umowy." }] },
+    { h: "§ 6", t: "Odpowiedzialność", u: [
+      { x: "W razie opóźnienia w przekazaniu filmu Zleceniobiorca {kara}." },
+      { x: "Jeżeli film nie odpowiada umowie, {wady}." },
+      { f: "straty", x: "Zleceniobiorca odpowiada za szkodę wynikłą z opóźnienia w przekazaniu filmu, chyba że opóźnienie jest skutkiem siły wyższej." },
+      { f: "rozwiazanie", x: "W razie naruszenia przez Zleceniobiorcę postanowień umowy Kawiarnia może rozwiązać umowę ze skutkiem natychmiastowym." },
+      { f: "sprzet", x: "Kawiarnia odpowiada za szkody wyrządzone Zleceniobiorcy w związku z nagraniami w lokalu, w szczególności za uszkodzenie jego sprzętu przez gości lub personel." },
+      { f: "zaplataRozw", x: "Zleceniobiorca może rozwiązać umowę ze skutkiem natychmiastowym, jeżeli Kawiarnia opóźnia się z zapłatą wynagrodzenia o ponad 14 dni." }] },
+    { h: "§ 7", t: "Wypowiedzenie", u: [
+      { x: "{wypowiedzenie}." }] },
+    { h: "§ 8", t: "Postanowienia końcowe", u: [
+      { f: "pismo", x: "Wszelkie zmiany umowy wymagają formy pisemnej pod rygorem nieważności." },
+      { x: "W sprawach nieuregulowanych stosuje się przepisy Kodeksu cywilnego i ustawy o prawie autorskim i prawach pokrewnych." }] }
+  ];
+
+  /* ---------- wersja angielska: te same identyfikatory i kolejność wariantów co w P i UMOWA */
+  var EN = {
+    P: {
+      osobiste: { t: "Who performs the work", o: [
+        "in person, but may entrust the editing to a third party, for whose actions the Contractor is liable as for their own",
+        "in person",
+        "in person or through a substitute, of whom the Contractor promptly notifies the Café"] },
+      ai: { t: "AI tools", o: [
+        "may use any available tools, including generative artificial intelligence tools, and represents that they hold the economic copyright to the films in their entirety",
+        "may use artificial intelligence tools and informs the Café of every use of them to create film content, not only for technical tasks such as subtitles, sound correction and framing",
+        "does not use generative artificial intelligence tools",
+        "may use artificial intelligence tools if their terms of service allow commercial use, and is liable for ensuring that generated elements do not infringe the rights of third parties"] },
+      platnosc: { t: "Payment date", o: [
+        "for each month within 14 days of the acceptance of the last film of that month",
+        "for each month within 14 days of delivery of a bill issued after the last film of that month has been handed over",
+        "in a single sum for the whole term of the contract, within 30 days of its end",
+        "for each month within 14 days of delivery of a bill, which the Contractor issues after all films of that month have been accepted and the source files have been handed over"] },
+      forma: { t: "Transfer of rights or licence", o: [
+        "transfers to the Café the economic copyright to the films",
+        "grants the Café an exclusive licence to use the films",
+        "grants the Café a licence to use the films"] },
+      pola: { t: "Fields of exploitation", o: [
+        "in all fields of exploitation known at the time the contract is concluded, in particular on the internet",
+        "for publication on the Café's Instagram and TikTok profiles",
+        "for recording and reproduction by digital technology, making available to the public on the internet in such a way that anyone can access them at a place and time of their choosing, and public display on the Café's premises",
+        "for recording and reproduction by digital technology, making available to the public on the internet in such a way that anyone can access them at a place and time of their choosing, public display on the Café's premises, as well as in printed materials and outdoor advertising, including screens in public spaces"] },
+      moment: { t: "When the transfer or licence takes effect", o: [
+        "when the film file is handed over to the Café",
+        "when the Café accepts the film",
+        "when the fee for the month in which the film was handed over is paid"] },
+      zalezne: { t: "Changes to the films", o: [
+        "may adapt the films to the requirements of individual platforms and campaigns, including changing their length, subtitles and soundtrack, and may commission others to do so",
+        "may change the format and aspect ratio of the films and add subtitles, while other changes require the Contractor's consent",
+        "may make changes to the films only with the Contractor's consent"] },
+      autorstwo: { t: "Attribution", o: [
+        "may publish the films under its own brand, without naming the Contractor",
+        "credits the author in the description of each post, tagging the Contractor's account on the platform",
+        "credits the author where the technical conditions of publication allow"] },
+      portfolio: { t: "Portfolio", o: [
+        "may show excerpts of the films, no longer than 15 seconds, in their portfolio with the Café's prior consent",
+        "may show the films in their portfolio after the Café has published them",
+        "may show the films in their portfolio"] },
+      kara: { t: "Penalty for delay", o: [
+        "pays a contractual penalty of 5% of the monthly fee for each day of delay in handing over each film",
+        "pays a contractual penalty of 5% of the monthly fee for each day of delay in handing over each film, up to a total of 25% of the fee for the month to which the delayed films relate",
+        "is liable under the general rules"] },
+      wady: { t: "A film that does not conform to the contract", o: [
+        "the Café may refuse to accept it, and the Contractor prepares a new film within 3 days",
+        "the Café indicates how the film departs from the schedule and the instructions given before filming, and the Contractor removes those discrepancies within 3 days of being notified",
+        "the Café may reduce the fee for that film by an amount corresponding to the defect"] },
+      wypowiedzenie: { t: "Termination", o: [
+        "Either party may terminate the contract with two weeks' notice. In that case the Contractor is entitled to the fee for films accepted by the date the contract ends",
+        "Either party may terminate the contract with one month's notice, effective at the end of a calendar month",
+        "Neither party may terminate the contract before the last film in the schedule has been handed over, unless for good cause",
+        "Termination is governed by the provisions of the Polish Civil Code on mandate contracts"] }
+    },
+    UMOWA: [
+      { h: "§ 1", t: "Subject matter", u: [
+        { f: "przedmiot", x: "In the three consecutive calendar months following the conclusion of the contract, the Contractor prepares eight short films (Reels) a month about the Café, its offer and its events, according to a schedule agreed at the beginning of each month (the “films”)." },
+        { f: "wskazowki", x: "The Café may give the Contractor instructions on the content of the films and the way they are made." },
+        { f: "gotowosc", x: "The schedule may be supplemented with filming an event at the Café's premises, of which the Café notifies the Contractor at least 24 hours in advance. A film of such an event counts towards the number of films referred to in section 1." }] },
+      { h: "§ 2", t: "Performance", u: [
+        { x: "The Contractor performs the work {osobiste}." },
+        { x: "When filming and editing, the Contractor {ai}." },
+        { f: "koszty", x: "The fee referred to in § 3(1) covers all costs incurred by the Contractor in connection with performing the contract." },
+        { f: "przyjecie", x: "A film is accepted when the Café publishes it on its profile or when the Café makes a statement to that effect by email." },
+        { f: "materialy", x: "Together with each film, the Contractor hands over to the Café the source files, including unused footage and the editing project." }] },
+      { h: "§ 3", t: "Fee", u: [
+        { f: "kwota", x: "For performing the work, the Contractor is entitled to a fee of PLN 800 gross per month, PLN 2,400 gross in total." },
+        { x: "The fee is payable {platnosc}." },
+        { f: "wszystko", x: "The fee referred to in section 1 includes remuneration for the use of the films in each of the fields of exploitation referred to in § 4." },
+        { f: "godziny", x: "The Contractor confirms the number of hours worked in a summary sent to the Café by email at the end of each month." }] },
+      { h: "§ 4", t: "Copyright", u: [
+        { x: "The Contractor {forma} {pola}." },
+        { x: "The effect referred to in section 1 occurs {moment}." },
+        { x: "The Café {zalezne}." },
+        { x: "The Café {autorstwo}." },
+        { x: "The Contractor {portfolio}." },
+        { f: "wczesniejsze", x: "The Contractor may use in the films elements they created earlier, in particular their own intro and graphic design. Section 1 covers the films in their entirety." },
+        { f: "osobisteprawa", x: "The Contractor undertakes not to exercise their moral rights in the films in a way that would hinder the Café's use of them." },
+        { f: "gwarancja", x: "The Contractor represents that the films do not infringe the rights of third parties and holds the Café harmless in this respect." },
+        { f: "wizerunek", x: "The Café obtains the consent of persons who are to appear in the films to the dissemination of their image. The Contractor may refuse to film a person who has not given such consent." }] },
+      { h: "§ 5", t: "Confidentiality and non-competition", u: [
+        { f: "poufnosc", x: "The Contractor keeps confidential the information about the Café that is not publicly available, in particular about planned promotions and events, during the term of the contract and for one year after it ends. This obligation does not apply to information whose disclosure is required by law." },
+        { f: "karaNDA", x: "For a breach of the obligation referred to in section 1, the Contractor pays a contractual penalty equal to three times the monthly fee. The penalty does not preclude claiming damages under the general rules." },
+        { f: "konkurencja", x: "For six months after the contract ends, the Contractor does not prepare promotional films for other cafés operating in Poznań." },
+        { f: "formaty", x: "The Contractor does not use, in work for others, the concepts and formats of films developed under the contract." }] },
+      { h: "§ 6", t: "Liability", u: [
+        { x: "In the event of delay in handing over a film, the Contractor {kara}." },
+        { x: "If a film does not conform to the contract, {wady}." },
+        { f: "straty", x: "The Contractor is liable for damage resulting from delay in handing over a film, unless the delay is caused by force majeure." },
+        { f: "rozwiazanie", x: "If the Contractor breaches the contract, the Café may terminate it with immediate effect." },
+        { f: "sprzet", x: "The Café is liable for damage caused to the Contractor in connection with filming on its premises, in particular for damage to the Contractor's equipment caused by guests or staff." },
+        { f: "zaplataRozw", x: "The Contractor may terminate the contract with immediate effect if the Café is more than 14 days late in paying the fee." }] },
+      { h: "§ 7", t: "Termination", u: [
+        { x: "{wypowiedzenie}." }] },
+      { h: "§ 8", t: "Final provisions", u: [
+        { f: "pismo", x: "Any amendments to the contract must be made in writing, otherwise they are invalid." },
+        { x: "Matters not regulated in the contract are governed by the Polish Civil Code and the Act on Copyright and Related Rights." }] }
+    ]
+  };
+
+  /* ---------- napisy ekranu w obu językach */
+  var T = {
+    pl: {
+      tytul: "Umowa zlecenia na filmy dla kawiarni",
+      neg: ", fragment do negocjacji",
+      lim: function (n) { return "Kawiarnia przyjęła już " + n + " zmian. Żeby zmienić ten zapis, trzeba przywrócić jej propozycję w innym miejscu."; },
+      tag: "propozycja Kawiarni",
+      naglowek: "UMOWA ZLECENIA",
+      sub: "Projekt przygotowany przez Kawiarnię. Strony umowy są fikcyjne, a umowa powstała na potrzeby ćwiczenia.",
+      strony: "zawarta w Poznaniu pomiędzy spółką prowadzącą kawiarnię w Poznaniu, dalej „Kawiarnią”, a osobą studiującą, dalej „Zleceniobiorcą”.",
+      flagaPrzy: "Flaga przy ",
+      why: "Dlaczego ten zapis niepokoi? Notatka zostaje tylko w tej przeglądarce.",
+      podpisy: ["Kawiarnia", "Zleceniobiorca"],
+      intro1: function (z) { return "Kawiarnia przesłała Zleceniobiorcy projekt umowy. Fragmenty podkreślone linią przerywaną to propozycje Kawiarni, które można negocjować. Po kliknięciu fragment się rozwija i pokazuje inne możliwe brzmienia. Kawiarnia przyjmie najwyżej " + z + " zmian."; },
+      intro2: function (f) { return "Pozostałe zapisy Kawiarnia uznaje za stałe. W rozmowie da się poruszyć najwyżej " + f + " z nich, więc przy " + f + " zapisach, które najbardziej niepokoją Zleceniobiorcę, można postawić flagę i dopisać, dlaczego. Flaga jest przy każdym zapisie stałym, na prawym marginesie."; },
+      introApp: "Zmiany i flagi, które poprawiają położenie Zleceniobiorcy, dają punkty do jego bilansu. Zmiana, która pogarsza jego położenie, odejmuje punkty. Umowę wysyła się raz. Bilans i podsumowanie pojawią się, gdy prowadząca pokaże wyniki.",
+      introSam: "Przycisk „Zapisz” pokazuje, co z tej wersji umowy wynika dla obu stron, jak umowa zadziała w kilku sytuacjach i co oznaczają zapisy stałe.",
+      introPrawo: "",
+      legenda: ["propozycja Kawiarni", "zmienione brzmienie", "flaga przy zapisie stałym"],
+      stan: function (z, lz, f, lf) { return "Zmiany " + z + "/" + lz + " · Flagi " + f + "/" + lf; },
+      reset: "Przywróć projekt", resetQ: "Na pewno przywrócić?", zapisz: "Zapisz",
+      wyslijQ: "Po wysłaniu nie będzie można niczego zmienić.", wroc: "Wróć", wyslij: "Wyślij", wysylanie: "Wysyłanie…", wyslijUmowe: "Wyślij umowę",
+      limOtw: function (n) { return "Kawiarnia przyjęła już " + n + " zmian. Ten zapis można zmienić po przywróceniu propozycji Kawiarni w innym miejscu."; },
+      limWyb: function (n) { return "Kawiarnia przyjęła już " + n + " zmian."; },
+      wszystkieZm: "Wykorzystano wszystkie zmiany.",
+      limFl: function (n) { return "Wykorzystano " + n + " flagi. Żeby oznaczyć ten zapis, trzeba zdjąć flagę z innego."; },
+      przywrocono: "Przywrócono projekt Kawiarni.",
+      wysylanieMsg: "Wysyłanie umowy…",
+      wyslana: "Umowa wysłana. Bilans i podsumowanie pojawią się, gdy prowadząca pokaże wyniki.",
+      blad: "Nie udało się wysłać umowy. Sprawdź internet i spróbuj jeszcze raz.",
+      zamkZap: "Wysyłanie zamknięte. Umowa jest zapisana.",
+      zamkNie: "Wysyłanie zamknięte. Ta umowa nie została wysłana.",
+      nieWyslana: "Ta umowa nie została wysłana, więc nie ma bilansu. Poniżej projekt umowy, a komentarze są w podsumowaniu grupy na wykładzie.",
+      niepelne: "Zapis tej umowy jest niepełny, więc nie ma bilansu. Warto zgłosić to prowadzącej.",
+      wczytywanie: "Wczytywanie podsumowania…",
+      bladKlucza: "Nie udało się wczytać podsumowania. Odśwież stronę.",
+      doUmowy: "Wróć do umowy",
+      ariaBar: "Stan umowy i zapis", ariaRes: "Podsumowanie", ariaJezyk: "Język / Language"
+    },
+    en: {
+      tytul: "Mandate contract for café videos",
+      neg: ", negotiable term",
+      lim: function (n) { return "The Café has already agreed to " + n + " changes. To change this term, restore the Café's proposal somewhere else."; },
+      tag: "Café's proposal",
+      naglowek: "MANDATE CONTRACT (UMOWA ZLECENIA)",
+      sub: "Draft prepared by the Café. The parties are fictitious and the contract was written for this exercise.",
+      strony: "concluded in Poznań between a company running a café in Poznań (the “Café”) and a student (the “Contractor”).",
+      flagaPrzy: "Flag at ",
+      why: "Why is this term a concern? The note stays only in this browser.",
+      podpisy: ["The Café", "The Contractor"],
+      intro1: function (z) { return "The Café has sent the Contractor a draft contract. Passages underlined with a dashed line are the Café's proposals, which can be negotiated. Click a passage to see other possible wordings. The Café will accept at most " + z + " changes."; },
+      intro2: function (f) { return "The Café treats the remaining terms as fixed. Only " + f + " of them can be raised in the negotiation, so the Contractor can put a flag on the " + f + " terms that concern them most and note why. Each fixed term has a flag in the right margin."; },
+      introApp: "Changes and flags that improve the Contractor's position add points to their score. A change that makes their position worse takes points away. The contract can be sent only once. The score and the summary appear when the lecturer shows the results.",
+      introSam: "The “Save” button shows what this version of the contract means for both parties, how it would work in several situations and what the fixed terms mean.",
+      introPrawo: "The contract is governed by Polish law, and the comments describe Polish rules.",
+      legenda: ["Café's proposal", "changed wording", "flag at a fixed term"],
+      stan: function (z, lz, f, lf) { return "Changes " + z + "/" + lz + " · Flags " + f + "/" + lf; },
+      reset: "Restore draft", resetQ: "Restore the draft?", zapisz: "Save",
+      wyslijQ: "After sending, nothing can be changed.", wroc: "Back", wyslij: "Send", wysylanie: "Sending…", wyslijUmowe: "Send contract",
+      limOtw: function (n) { return "The Café has already agreed to " + n + " changes. This term can be changed after restoring the Café's proposal somewhere else."; },
+      limWyb: function (n) { return "The Café has already agreed to " + n + " changes."; },
+      wszystkieZm: "All changes used.",
+      limFl: function (n) { return "All " + n + " flags used. To flag this term, remove a flag from another one."; },
+      przywrocono: "The Café's draft has been restored.",
+      wysylanieMsg: "Sending the contract…",
+      wyslana: "Contract sent. The score and the summary will appear when the lecturer shows the results.",
+      blad: "The contract could not be sent. Check your connection and try again.",
+      zamkZap: "Sending is closed. The contract has been saved.",
+      zamkNie: "Sending is closed. This contract was not sent.",
+      nieWyslana: "This contract was not sent, so there is no score. The draft is shown below, and the comments are in the group summary at the lecture.",
+      niepelne: "The record of this contract is incomplete, so there is no score. Please tell the lecturer.",
+      wczytywanie: "Loading the summary…",
+      bladKlucza: "The summary could not be loaded. Refresh the page.",
+      doUmowy: "Back to the contract",
+      ariaBar: "Contract status and sending", ariaRes: "Summary", ariaJezyk: "Język / Language"
+    }
+  };
+
+  /* ---------- odwołania do paragrafów, liczone z treści, osobno dla każdego języka */
+  var REF = { pl: {}, en: {} };
+  [["pl", UMOWA], ["en", EN.UMOWA]].forEach(function (L) {
+    L[1].forEach(function (s) {
+      s.u.forEach(function (u, i) {
+        var r = s.h + (s.u.length > 1 ? (L[0] === "en" ? "(" + (i + 1) + ")" : " ust. " + (i + 1)) : "");
+        if (u.f) REF[L[0]][u.f] = r;
+        (u.x.match(/\{(\w+)\}/g) || []).forEach(function (m) { REF[L[0]][m.slice(1, -1)] = r; });
+      });
+    });
+  });
+  function ref(id, lang) { return REF[lang === "en" ? "en" : "pl"][id] || id; }
+  function refs(t, lang) { return String(t).replace(/\{@(\w+)\}/g, function (m, id) { return ref(id, lang); }); }
+
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var lc = function (t) { return t.charAt(0).toLowerCase() + t.slice(1); };
+  var store = {
+    get: function (k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  /* ---------- kodowanie odpowiedzi dla aplikacji: dwie listy liczb, każda najwyżej 12 pozycji */
+  function doOdpowiedzi(S, FL) {
+    return {
+      wybory: PICK_IDS.map(function (id) { return S[id]; }),
+      flagi: FIX_IDS.map(function (id, i) { return FL[id] ? i : -1; }).filter(function (i) { return i >= 0; })
+    };
+  }
+  function zOdpowiedzi(wybory, flagi) {
+    var S = {}, FL = {}, ok = Array.isArray(wybory) && wybory.length === PICK_IDS.length && Array.isArray(flagi);
+    if (!Array.isArray(wybory)) wybory = [];
+    if (!Array.isArray(flagi)) flagi = [];
+    PICK_IDS.forEach(function (id, i) {
+      var v = wybory && wybory[i];
+      if (typeof v === "number" && v >= 0 && v < P[id].o.length && Math.floor(v) === v) S[id] = v; else { S[id] = P[id].d; ok = false; }
+    });
+    flagi.forEach(function (i) { if (typeof i === "number" && FIX_IDS[i] && !FL[FIX_IDS[i]]) FL[FIX_IDS[i]] = true; else ok = false; });
+    var zm = PICK_IDS.filter(function (id) { return S[id] !== P[id].d; }).length, fl = Object.keys(FL).length;
+    if (zm > LIMIT_ZMIAN || fl > LIMIT_FLAG) ok = false;
+    return { S: S, FL: FL, poprawne: ok };
+  }
+
+  /* ---------- losowanie kolejności wariantów (ziarno z opcji albo zapisane w przeglądarce) */
+  function rng(seed) { var h = 2166136261 >>> 0; for (var i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return function () { h ^= h << 13; h >>>= 0; h ^= h >> 17; h ^= h << 5; h >>>= 0; return (h % 100000) / 100000; }; }
+  function kolejnosc(id, seed) { var r = rng(seed + ":" + id), a = P[id].o.map(function (o, i) { return i; }); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+  /* ---------- klucz (komentarze, scenariusze, punkty) z drugiego pliku, ładowany od razu albo dopiero przy wynikach */
+  function klucz() { return window.UmowaReelsKlucz || null; }
+  function wczytajKlucz(url, cb) {
+    if (klucz()) return cb(klucz());
+    if (!url) return cb(null);
+    var s = document.createElement("script"); s.src = url; s.onload = function () { cb(klucz()); }; s.onerror = function () { cb(null); };
+    document.head.appendChild(s);
+  }
+
+  function wynik(S, FL) {
+    var K = klucz(); if (!K || !K.PT) return null;
+    var zm = PICK_IDS.filter(function (id) { return S[id] !== P[id].d; }), fl = FIX_IDS.filter(function (id) { return FL[id]; });
+    var pz = zm.reduce(function (a, id) { return a + K.PT[id][S[id]]; }, 0), pf = fl.reduce(function (a, id) { return a + (K.FW[id] || 0); }, 0);
+    return { punkty: pz + pf, max: maksimum(), punktyZmiany: pz, punktyFlagi: pf, zmiany: zm.length, flagi: fl.length };
+  }
+  function maksimum() {
+    var K = klucz(); if (!K || !K.PT) return null;
+    var top = function (a, n) { return a.slice().sort(function (x, y) { return y - x; }).slice(0, n).reduce(function (x, y) { return x + y; }, 0); };
+    return top(PICK_IDS.map(function (id) { return Math.max.apply(null, K.PT[id]); }), LIMIT_ZMIAN) + top(FIX_IDS.map(function (id) { return K.FW[id] || 0; }), LIMIT_FLAG);
+  }
+  /* statystyki dla panelu: lista par {wybory, flagi} z odpowiedzi studentów */
+  function statystyki(lista) {
+    if (!klucz() || !klucz().PT) return null;
+    var pkt = [], zmCz = {}, flCz = {}, odrzucone = 0;
+    PICK_IDS.forEach(function (id) { zmCz[id] = 0; }); FIX_IDS.forEach(function (id) { flCz[id] = 0; });
+    (lista || []).forEach(function (x) {
+      var o; try { o = zOdpowiedzi(x && x.wybory, x && x.flagi); } catch (er) { o = { poprawne: false }; }
+      if (!o.poprawne) { odrzucone++; return; }
+      var w = wynik(o.S, o.FL); if (!w) return; pkt.push(w.punkty);
+      PICK_IDS.forEach(function (id) { if (o.S[id] !== P[id].d) zmCz[id]++; });
+      FIX_IDS.forEach(function (id) { if (o.FL[id]) flCz[id]++; });
+    });
+    var s = pkt.slice().sort(function (a, b) { return a - b; }), n = s.length;
+    var med = n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null;
+    var rozklad = {}; s.forEach(function (p) { rozklad[p] = (rozklad[p] || 0) + 1; });
+    return { n: n, odrzucone: odrzucone, mediana: med, min: n ? s[0] : null, max: n ? s[n - 1] : null, maksimum: maksimum(), rozklad: rozklad, zmiany: zmCz, flagi: flCz };
+  }
+
+  /* ==========================================================
+     mount(element, opcje)
+     opcje.tryb        "samodzielny" (domyślnie) albo "aplikacja"
+     opcje.etap        w aplikacji "otwarte", "zamkniete" albo "wyniki"
+     opcje.klucz       klucz zapisu stanu w przeglądarce, w aplikacji z kodem sesji i identyfikatorem studenta
+     opcje.ziarno      tekst do losowania kolejności wariantów, w aplikacji identyfikator studenta
+     opcje.onWyslij    funkcja(odp) zwracająca Promise, odp = {wybory, flagi, wersja}
+     opcje.wyslane     odpowiedź już zapisana w aplikacji {wybory, flagi}, jeśli jest
+     opcje.grupa       w etapie "wyniki" {n, mediana, max, ranking:[{nick, punkty}]} do pokazania studentowi
+     opcje.kluczUrl    adres umowa-klucz.js, ładowany w etapie "wyniki", jeśli nie ma go na stronie
+     opcje.jasny       true wyłącza tryb ciemny (w aplikacji)
+     ========================================================== */
+  function mount(el, opcje) {
+    var O = opcje || {}, APP = O.tryb === "aplikacja", ETAP = APP ? (O.etap || "otwarte") : "otwarte";
+    var KEY = O.klucz || "umowa-reels-v" + WERSJA;
+    var zap = store.get(KEY) || {};
+    var seed = O.ziarno || zap.seed || String(Math.random()).slice(2);
+    var S = {}, FL = {}, WHY = zap.WHY || {}, SENT = !!zap.SENT, BUSY = false, CONFIRM = false;
+    PICK_IDS.forEach(function (id) { S[id] = P[id].d; });
+    var start = O.wyslane ? zOdpowiedzi(O.wyslane.wybory, O.wyslane.flagi) : (zap.S ? { S: zap.S, FL: zap.FL || {} } : null);
+    var NIEPELNE = false;
+    if (O.wyslane) { SENT = true; NIEPELNE = !start.poprawne; }
+    var REG = window.__umowaWysylki = window.__umowaWysylki || {};
+    var PENDING = !SENT && REG[KEY] ? REG[KEY] : null;
+    if (start) {
+      PICK_IDS.forEach(function (id) { var v = start.S[id]; if (typeof v === "number" && P[id].o[v] !== undefined && (v === P[id].d || nZm() < LIMIT_ZMIAN)) S[id] = v; });
+      FIX_IDS.forEach(function (id) { if (start.FL && start.FL[id] && nFl() < LIMIT_FLAG) FL[id] = true; });
+    }
+    if (PENDING) { PICK_IDS.forEach(function (id) { S[id] = PENDING.S[id]; }); FL = {}; Object.keys(PENDING.FL).forEach(function (id) { FL[id] = true; }); }
+    var LOCK = APP && (SENT || !!PENDING || ETAP !== "otwarte");
+    var uid = "uk" + Math.floor(Math.random() * 1e6);
+    var JKEY = "umowa-reels-jezyk";
+    var LANG = O.jezyk || store.get(JKEY) || "pl"; if (LANG !== "en") LANG = "pl";
+    var TT = T[LANG], UU = LANG === "en" ? EN.UMOWA : UMOWA;
+    var PP = {}; PICK_IDS.forEach(function (id) { PP[id] = { t: (LANG === "en" ? EN.P : P)[id].t, o: (LANG === "en" ? EN.P : P)[id].o, d: P[id].d }; });
+    var R = function (id) { return ref(id, LANG); };
+
+    function nZm() { return PICK_IDS.filter(function (id) { return S[id] !== P[id].d; }).length; }
+    function nFl() { return FIX_IDS.filter(function (id) { return FL[id]; }).length; }
+    function save() { if (BUSY) return; store.set(KEY, { S: S, FL: FL, WHY: WHY, SENT: SENT, seed: seed, v: WERSJA }); }
+
+    /* ---------- rysowanie */
+    function pickHtml(id) {
+      var d = PP[id];
+      return '<span role="button" tabindex="' + (LOCK ? "-1" : "0") + '" class="uk-pk" id="' + uid + "-p-" + id + '" data-p="' + id + '" aria-expanded="false" aria-controls="' + uid + "-o-" + id + '" aria-describedby="' + uid + "-d-" + id + '"' + (LOCK ? ' aria-disabled="true"' : "") + ">" + esc(d.o[S[id]]) + "</span>" +
+        '<span class="uk-sr" id="' + uid + "-d-" + id + '">' + esc(d.t) + esc(TT.neg) + "</span>";
+    }
+    function optsHtml(id) {
+      var d = PP[id], ord = kolejnosc(id, seed);
+      return '<div class="uk-opts" id="' + uid + "-o-" + id + '" role="radiogroup" aria-label="' + esc(d.t) + '" hidden>' +
+        '<p class="uk-lim" id="' + uid + "-l-" + id + '" hidden>' + esc(TT.lim(LIMIT_ZMIAN)) + "</p>" +
+        ord.map(function (i) { return '<button type="button" role="radio" tabindex="-1" aria-checked="false" data-p="' + id + '" data-i="' + i + '">' + esc(d.o[i]) + (i === d.d ? '<span class="uk-tag">' + esc(TT.tag) + "</span>" : "") + "</button>"; }).join("") + "</div>";
+    }
+    function umowaHtml() {
+      var h = '<h2 class="uk-h2">' + esc(TT.naglowek) + '</h2><p class="uk-sub">' + esc(TT.sub) + "</p><p>" + esc(TT.strony) + "</p>";
+      UU.forEach(function (s) {
+        h += '<h3 class="uk-h3">' + s.h + "<small>" + esc(s.t) + "</small></h3>";
+        s.u.forEach(function (u, i) {
+          var n = s.u.length > 1 ? '<span class="uk-n">' + (i + 1) + ".</span>" : "";
+          var picks = [];
+          var x = esc(u.x).replace(/\{(\w+)\}/g, function (m, id) { picks.push(id); return pickHtml(id); });
+          if (u.f) {
+            var on = !!FL[u.f];
+            h += '<div class="uk-cl' + (on ? " uk-flagged" : "") + '" data-f="' + u.f + '"><p>' + n + x + "</p>" +
+              '<button type="button" class="uk-fl" aria-pressed="' + on + '" aria-label="' + esc(TT.flagaPrzy + R(u.f)) + '"' + (LOCK ? " disabled" : "") + ">" + FLAG + "</button>" +
+              '<label class="uk-why"><span>' + esc(TT.why) + '</span><input type="text" value="' + esc(WHY[u.f] || "") + '"' + (LOCK ? " readonly" : "") + "></label></div>";
+          } else {
+            h += '<div class="uk-pl"><p>' + n + x + "</p></div>" + picks.map(optsHtml).join("");
+          }
+        });
+      });
+      return h + '<div class="uk-sign"><div>' + esc(TT.podpisy[0]) + "</div><div>" + esc(TT.podpisy[1]) + "</div></div>";
+    }
+    function introHtml() {
+      var a = (O.tytul ? '<h1 class="uk-h1">' + esc(TT.tytul) + "</h1>" : "") +
+        "<p>" + esc(TT.intro1(LIMIT_ZMIAN)) + "</p><p>" + esc(TT.intro2(LIMIT_FLAG)) + "</p><p>" + esc(APP ? TT.introApp : TT.introSam) + (TT.introPrawo ? " " + esc(TT.introPrawo) : "") + "</p>";
+      return a + '<div class="uk-legend"><span><i class="uk-chip"></i>' + esc(TT.legenda[0]) + '</span><span><i class="uk-chip uk-ch"></i>' + esc(TT.legenda[1]) + "</span><span>" + FLAG.replace("<svg", '<svg width="18" height="18"') + esc(TT.legenda[2]) + "</span></div>";
+    }
+    var FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V4h11l-1.5 4L16 12H7v9z" fill="currentColor"/></svg>';
+    var FL_PL = '<svg class="uk-flag" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><rect width="16" height="5" fill="#fff"/><rect y="5" width="16" height="5" fill="#DC143C"/><rect x=".25" y=".25" width="15.5" height="9.5" fill="none" stroke="#8A8A84" stroke-width=".5"/></svg>';
+    var FL_EN = '<svg class="uk-flag" viewBox="0 0 60 30" aria-hidden="true" focusable="false"><clipPath id="' + uid + '-c1"><path d="M0,0v30h60V0z"/></clipPath><clipPath id="' + uid + '-c2"><path d="M30,15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#' + uid + '-c1)"><path d="M0,0v30h60V0z" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" clip-path="url(#' + uid + '-c2)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></g></svg>';
+    function jezykHtml() {
+      return '<div class="uk-lang" role="group" aria-label="' + esc(TT.ariaJezyk) + '">' +
+        '<button type="button" data-lang="pl" lang="pl" aria-pressed="' + (LANG === "pl") + '">' + FL_PL + "Polski</button>" +
+        '<button type="button" data-lang="en" lang="en" aria-pressed="' + (LANG === "en") + '">' + FL_EN + "English</button></div>";
+    }
+
+    el.innerHTML = '<div class="uk' + (O.jasny ? " uk-jasny" : "") + (LOCK ? " uk-locked" : "") + '" lang="' + LANG + '">' + jezykHtml() +
+      '<div class="uk-intro">' + introHtml() + "</div>" +
+      (APP && ETAP === "wyniki" ? '<section class="uk-res" tabindex="-1" aria-label="' + esc(TT.ariaRes) + '"></section>' : "") +
+      '<div class="uk-sheet">' + umowaHtml() + "</div>" +
+      (!APP ? '<section class="uk-res" tabindex="-1" aria-label="' + esc(TT.ariaRes) + '" hidden></section>' : "") +
+      '<div class="uk-bar" role="region" aria-label="' + esc(TT.ariaBar) + '"><div class="uk-in"><span class="uk-st"></span><span class="uk-msg" role="status" aria-live="polite"></span><span class="uk-btns"></span></div></div></div>';
+    var root = el.querySelector(".uk"), sheet = root.querySelector(".uk-sheet"), RES = root.querySelector(".uk-res");
+    if (O.tytul) { document.title = TT.tytul + (LANG === "en" ? ". Exercise" : ". Ćwiczenie"); document.documentElement.lang = LANG; }
+    var $st = root.querySelector(".uk-st"), $msg = root.querySelector(".uk-msg"), $btns = root.querySelector(".uk-btns");
+
+    function msg(t) { $msg.textContent = t || ""; }
+    function setPick(id, v) {
+      S[id] = v; var b = document.getElementById(uid + "-p-" + id);
+      b.textContent = PP[id].o[v]; b.classList.toggle("uk-changed", v !== P[id].d);
+      document.querySelectorAll("#" + uid + "-o-" + id + " button").forEach(function (o) { var on = +o.dataset.i === v; o.setAttribute("aria-checked", String(on)); });
+    }
+    PICK_IDS.forEach(function (id) { setPick(id, S[id]); });
+
+    function refreshFlags() {
+      var full = nFl() >= LIMIT_FLAG;
+      root.querySelectorAll(".uk-fl").forEach(function (b) {
+        var on = b.getAttribute("aria-pressed") === "true";
+        b.classList.toggle("uk-off", full && !on && !LOCK);
+      });
+    }
+    function bar() {
+      $st.textContent = TT.stan(nZm(), LIMIT_ZMIAN, nFl(), LIMIT_FLAG);
+      var h = "";
+      var rb = '<button type="button" class="uk-btn uk-ghost" data-a="reset">' + esc(CONFIRM === "reset" ? TT.resetQ : TT.reset) + "</button>";
+      if (!APP) h = rb + '<button type="button" class="uk-btn" data-a="zapisz">' + esc(TT.zapisz) + "</button>";
+      else if (ETAP === "otwarte" && !SENT && BUSY) h = '<button type="button" class="uk-btn" disabled>' + esc(TT.wysylanie) + "</button>";
+      else if (ETAP === "otwarte" && !SENT) {
+        if (CONFIRM === "wyslij") h = '<span class="uk-q">' + esc(TT.wyslijQ) + '</span><button type="button" class="uk-btn uk-ghost" data-a="wroc">' + esc(TT.wroc) + '</button><button type="button" class="uk-btn" data-a="wyslij2">' + esc(TT.wyslij) + "</button>";
+        else h = rb + '<button type="button" class="uk-btn" data-a="wyslij">' + esc(TT.wyslijUmowe) + "</button>";
+      }
+      $btns.innerHTML = h;
+      refreshFlags(); save();
+    }
+    function lock() {
+      LOCK = true; root.classList.add("uk-locked");
+      root.querySelectorAll(".uk-pk").forEach(function (b) { b.setAttribute("aria-disabled", "true"); b.setAttribute("tabindex", "-1"); b.setAttribute("aria-expanded", "false"); });
+      root.querySelectorAll(".uk-opts").forEach(function (o) { o.hidden = true; });
+      root.querySelectorAll(".uk-fl").forEach(function (b) { b.disabled = true; b.classList.remove("uk-off"); });
+      root.querySelectorAll(".uk-why input").forEach(function (i) { i.readOnly = true; });
+    }
+    function unlock() {
+      if (!APP || SENT || ETAP !== "otwarte") return;
+      LOCK = false; root.classList.remove("uk-locked");
+      root.querySelectorAll(".uk-pk").forEach(function (b) { b.removeAttribute("aria-disabled"); b.setAttribute("tabindex", "0"); });
+      root.querySelectorAll(".uk-fl").forEach(function (b) { b.disabled = false; });
+      root.querySelectorAll(".uk-why input").forEach(function (i) { i.readOnly = false; });
+      refreshFlags();
+    }
+    if (LOCK) lock();
+    /* wysyłka rozpoczęta przed ponownym narysowaniem widoku: czekamy na jej wynik zamiast wysyłać drugi raz */
+    if (PENDING) {
+      BUSY = true;
+      PENDING.p.then(function () {
+        if (!root.isConnected) return;
+        BUSY = false; SENT = true; CONFIRM = false; bar();
+        msg(TT.wyslana);
+      }, function () {
+        if (!root.isConnected) return;
+        BUSY = false; unlock(); bar(); msg(TT.blad);
+      });
+    }
+
+    /* ---------- panel wariantów: otwieranie, strzałki, limit */
+    function closeOpts(id, focus) {
+      var o = document.getElementById(uid + "-o-" + id); if (!o || o.hidden) return;
+      o.hidden = true; var pb = document.getElementById(uid + "-p-" + id); pb.setAttribute("aria-expanded", "false"); if (focus) pb.focus();
+    }
+    function closeAll() { PICK_IDS.forEach(function (id) { closeOpts(id, false); }); }
+    function openOpts(id) {
+      closeAll();
+      var o = document.getElementById(uid + "-o-" + id), blocked = S[id] === P[id].d && nZm() >= LIMIT_ZMIAN;
+      var lim = document.getElementById(uid + "-l-" + id); lim.hidden = !blocked;
+      o.setAttribute("aria-describedby", blocked ? uid + "-l-" + id : "");
+      o.querySelectorAll("button").forEach(function (b) { b.disabled = blocked && +b.dataset.i !== P[id].d; });
+      o.hidden = false; document.getElementById(uid + "-p-" + id).setAttribute("aria-expanded", "true");
+      var cur = o.querySelector('[aria-checked="true"]');
+      o.querySelectorAll("button").forEach(function (b) { b.tabIndex = b === cur ? 0 : -1; });
+      cur.focus();
+      msg(blocked ? TT.limOtw(LIMIT_ZMIAN) : "");
+    }
+    function choose(id, v) {
+      if (LOCK) return;
+      if (S[id] === P[id].d && v !== P[id].d && nZm() >= LIMIT_ZMIAN) { msg(TT.limWyb(LIMIT_ZMIAN)); return; }
+      setPick(id, v); closeOpts(id, true); CONFIRM = false; if (RES && !APP) RES.hidden = true;
+      bar(); msg(nZm() >= LIMIT_ZMIAN ? TT.wszystkieZm : "");
+    }
+
+    root.addEventListener("click", function (e) {
+      var t = e.target;
+      var lb = t.closest("[data-lang]");
+      if (lb) { var nl = lb.getAttribute("data-lang"); if (nl !== LANG) { store.set(JKEY, nl); save(); var o2 = {}; Object.keys(O).forEach(function (k) { o2[k] = O[k]; }); o2.jezyk = nl; mount(el, o2); var nb = el.querySelector('[data-lang="' + nl + '"]'); if (nb) nb.focus(); } return; }
+      var a = t.closest("[data-a]");
+      if (a) return action(a.getAttribute("data-a"));
+      if (LOCK) return;
+      var pk = t.closest(".uk-pk");
+      if (pk) { var id = pk.dataset.p, o = document.getElementById(uid + "-o-" + id); if (o.hidden) openOpts(id); else closeOpts(id, true); return; }
+      var c = t.closest(".uk-opts button");
+      if (c) { if (!c.disabled) choose(c.dataset.p, +c.dataset.i); return; }
+      var f = t.closest(".uk-fl");
+      if (f) {
+        var cl = f.closest(".uk-cl"), fid = cl.dataset.f;
+        if (!FL[fid] && nFl() >= LIMIT_FLAG) { msg(TT.limFl(LIMIT_FLAG)); return; }
+        if (FL[fid]) delete FL[fid]; else FL[fid] = true;
+        cl.classList.toggle("uk-flagged", !!FL[fid]); f.setAttribute("aria-pressed", String(!!FL[fid]));
+        CONFIRM = false; if (RES && !APP) RES.hidden = true; msg(""); bar();
+      }
+    });
+    root.addEventListener("keydown", function (e) {
+      if (LOCK) return;
+      var t = e.target;
+      if (t.classList && t.classList.contains("uk-pk")) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); t.click(); }
+        if (e.key === "Escape") closeOpts(t.dataset.p, true);
+        return;
+      }
+      var g = t.closest && t.closest(".uk-opts");
+      if (!g) return;
+      var id = g.id.split("-o-")[1], bs = Array.prototype.filter.call(g.querySelectorAll("button"), function (b) { return !b.disabled; }), i = bs.indexOf(t);
+      var mv = function (j) { e.preventDefault(); var b = bs[(j + bs.length) % bs.length]; bs.forEach(function (x) { x.tabIndex = -1; }); b.tabIndex = 0; b.focus(); };
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") mv(i + 1);
+      else if (e.key === "ArrowUp" || e.key === "ArrowLeft") mv(i - 1);
+      else if (e.key === "Home") mv(0);
+      else if (e.key === "End") mv(bs.length - 1);
+      else if (e.key === "Escape") { e.preventDefault(); closeOpts(id, true); }
+      else if (e.key === " ") { e.preventDefault(); t.click(); }
+    });
+    root.addEventListener("input", function (e) {
+      var inp = e.target.closest(".uk-why input"); if (!inp) return;
+      WHY[inp.closest(".uk-cl").dataset.f] = inp.value; save();
+    });
+    /* element z fokusem nie może chować się pod paskiem */
+    root.addEventListener("focusin", function (e) {
+      var b = root.querySelector(".uk-bar"); if (!b || b.contains(e.target)) return;
+      try { if (!e.target.matches(":focus-visible")) return; } catch (er) { return; }
+      var r = e.target.getBoundingClientRect(), top = b.getBoundingClientRect().top;
+      if (r.bottom > top - 8) window.scrollBy(0, r.bottom - top + 24);
+    });
+
+    function action(a) {
+      if (a === "reset") {
+        if (CONFIRM !== "reset") { CONFIRM = "reset"; bar(); setTimeout(function () { if (CONFIRM === "reset") { CONFIRM = false; bar(); } }, 5000); return; }
+        CONFIRM = false; closeAll();
+        PICK_IDS.forEach(function (id) { setPick(id, P[id].d); });
+        FL = {}; WHY = {};
+        root.querySelectorAll(".uk-cl").forEach(function (cl) { cl.classList.remove("uk-flagged"); cl.querySelector(".uk-fl").setAttribute("aria-pressed", "false"); cl.querySelector(".uk-why input").value = ""; });
+        if (RES && !APP) RES.hidden = true;
+        msg(TT.przywrocono); bar(); return;
+      }
+      if (a === "zapisz") { closeAll(); pokazPodsumowanie(false); return; }
+      if (a === "wyslij") { closeAll(); CONFIRM = "wyslij"; bar(); var w = $btns.querySelector('[data-a="wyslij2"]'); if (w) w.focus(); return; }
+      if (a === "wroc") { CONFIRM = false; bar(); return; }
+      if (a === "wyslij2") {
+        if (BUSY || SENT || REG[KEY]) return;
+        closeAll(); BUSY = true; lock(); bar(); msg(TT.wysylanieMsg);
+        var snapS = {}, snapFL = {};
+        PICK_IDS.forEach(function (id) { snapS[id] = S[id]; }); Object.keys(FL).forEach(function (id) { snapFL[id] = true; });
+        var odp = doOdpowiedzi(snapS, snapFL); odp.wersja = WERSJA;
+        var p; try { p = O.onWyslij ? Promise.resolve(O.onWyslij(odp)) : Promise.reject(new Error("brak aplikacji")); } catch (er) { p = Promise.reject(er); }
+        var wpis = { S: snapS, FL: snapFL, p: p }; REG[KEY] = wpis;
+        p.then(function () {
+          delete REG[KEY];
+          store.set(KEY, { S: snapS, FL: snapFL, WHY: WHY, SENT: true, seed: seed, v: WERSJA });
+          if (!root.isConnected) return;
+          BUSY = false; SENT = true; CONFIRM = false; bar();
+          msg(TT.wyslana);
+        }, function (er) {
+          delete REG[KEY];
+          if (window.console) console.error(er);
+          if (!root.isConnected) return;
+          BUSY = false; unlock(); bar(); msg(TT.blad);
+        });
+      }
+    }
+
+    /* ---------- podsumowanie */
+    function pokazPodsumowanie(zPunktami) {
+      var K = klucz();
+      if (!K) { RES.hidden = false; RES.innerHTML = "<p>" + esc(TT.bladKlucza) + "</p>"; return; }
+      RES.innerHTML = K.podsumowanie({ lang: LANG, S: S, FL: FL, WHY: WHY, P: PP, PICK_IDS: PICK_IDS, FIX_IDS: FIX_IDS, ref: R, refs: function (t) { return refs(t, LANG); }, esc: esc, tekst: tekstZapisu, punkty: zPunktami ? wynik(S, FL) : null, grupa: O.grupa, limitZmian: LIMIT_ZMIAN, limitFlag: LIMIT_FLAG, app: APP });
+      RES.hidden = false;
+      if (!APP) RES.insertAdjacentHTML("beforeend", '<p><button type="button" class="uk-btn" data-a="dogory">' + esc(TT.doUmowy) + '</button></p>');
+      var w = RES.querySelector('[data-a="dogory"]'); if (w) w.onclick = function () { sheet.scrollIntoView({ behavior: "smooth" }); var f = sheet.querySelector(".uk-pk"); if (f) f.focus({ preventScroll: true }); };
+      RES.focus({ preventScroll: true }); RES.scrollIntoView({ behavior: "smooth" });
+    }
+    function tekstZapisu(id) { var u; UU.forEach(function (s) { s.u.forEach(function (x) { if (x.f === id) u = x; }); }); return u ? u.x : ""; }
+
+    if (APP && ETAP === "zamkniete") msg(SENT ? TT.zamkZap : TT.zamkNie);
+    if (APP && ETAP === "otwarte" && PENDING) msg(TT.wysylanieMsg);
+    if (APP && ETAP === "otwarte" && SENT) msg(TT.wyslana);
+    if (APP && ETAP === "wyniki") {
+      if (!SENT) { RES.innerHTML = "<p>" + esc(TT.nieWyslana) + "</p>"; }
+      else if (NIEPELNE) { RES.innerHTML = "<p>" + esc(TT.niepelne) + "</p>"; }
+      else { RES.innerHTML = "<p>" + esc(TT.wczytywanie) + "</p>"; wczytajKlucz(O.kluczUrl, function () { pokazPodsumowanie(true); }); }
+    }
+    bar();
+    return { stan: function () { return doOdpowiedzi(S, FL); }, wynik: function () { return wynik(S, FL); } };
+  }
+
+  window.UmowaReels = {
+    wersja: WERSJA, limitZmian: LIMIT_ZMIAN, limitFlag: LIMIT_FLAG,
+    P: P, EN: EN, PICK_IDS: PICK_IDS, FIX_IDS: FIX_IDS, ref: ref, refs: refs,
+    mount: mount, doOdpowiedzi: doOdpowiedzi, zOdpowiedzi: zOdpowiedzi,
+    wynik: function (wybory, flagi) { var o = zOdpowiedzi(wybory, flagi); if (!o.poprawne) return null; return wynik(o.S, o.FL); },
+    maksimum: maksimum, statystyki: statystyki, wczytajKlucz: wczytajKlucz
+  };
+})();
+</script>
+<script>/* Ćwiczenie „Umowa zlecenia na filmy dla kawiarni”. Klucz: komentarze, zapisy działające razem, scenariusze i punkty.
+   W aplikacji ten plik wczytuje panel prowadzącej, a telefon studenta dopiero po odsłonięciu wyników.
+   {@id} w tekstach zamienia się na numer paragrafu i ustępu z umowa.js. */
+(function () {
+  "use strict";
+
+  /* ---------- skutki wariantów: z dla Zleceniobiorcy, k dla Kawiarni, w kolejności z umowa.js */
+  var K = {
+    osobiste: [
+      { z: "Może oddać montaż komuś innemu, ale odpowiada za tę osobę jak za siebie. Gdy wolno wyznaczyć zastępcę i przyjmujący zlecenie od razu zawiadomi o nim dającego zlecenie, ustawa ogranicza jego odpowiedzialność do starannego wyboru zastępcy, a ten zapis to ograniczenie usuwa. Osoba od montażu może też stać się współtwórcą filmu, jeśli jej wkład jest twórczy.", k: "Ma jednego odpowiedzialnego za całość, nawet gdy montaż robi ktoś inny." },
+      { z: "Nagrania i montaż wykonuje sam, więc nie odpowiada za cudzą pracę i nie powstaje problem współtwórcy. Umowa nie przewiduje zastępstwa, więc to, czy w razie choroby można przekazać pracę innej osobie, byłoby sporne.", k: "Wie, kto tworzy filmy i czyj styl dostaje." },
+      { z: "Może przekazać pracę zastępcy. Po zawiadomieniu Kawiarni odpowiada tylko za staranny wybór zastępcy, a zastępca odpowiada wobec Kawiarni także sam.", k: "Musi przyjąć pracę innej osoby, ale wie, kto to jest." }],
+    ai: [
+      { z: "Może korzystać z AI, ale składa oświadczenie, które może okazać się nieprawdziwe. Elementy wygenerowane bez twórczego wkładu człowieka mogą nie być utworem, więc nie przysługują mu do nich prawa autorskie.", k: "Dostaje zapewnienie o prawach do całości, które w części wygenerowanej przez AI może nie mieć pokrycia." },
+      { z: "Może korzystać z AI. Informacja o użyciu AI do tworzenia treści pozwala Kawiarni ocenić, które elementy mogą nie być chronione, i chroni Zleceniobiorcę przed zarzutem, że to ukrył.", k: "Wie, które elementy mogą nie być chronione." },
+      { z: "Oświadczenia o prawach do całości nie ma, ale umowa nie określa, które funkcje programów do montażu są generatywne, więc granica między dozwolonym a zakazanym narzędziem może być sporna.", k: "Ma większą pewność, że filmy są twórczością człowieka." },
+      { z: "Brzmi ostrożnie, ale Zleceniobiorca przyjmuje odpowiedzialność za elementy wygenerowane przez narzędzie, na których treść nie ma pełnego wpływu. Zapis nie mówi też, które elementy powstały z pomocą AI, więc Kawiarnia nie wie, czy są chronione.", k: "Ma zapewnienie, że koszt ewentualnych roszczeń poniesie Zleceniobiorca." }],
+    platnosc: [
+      { z: "Termin zapłaty zależy od przyjęcia filmów, a przyjęcie zależy od Kawiarni. Jeden nieprzyjęty film wstrzymuje zapłatę umówionej kwoty za cały miesiąc, choć część odpowiadającą minimalnej stawce godzinowej Kawiarnia i tak musi wypłacać co miesiąc.", k: "Płaci za miesiąc dopiero wtedy, gdy przyjmie wszystkie filmy." },
+      { z: "Termin liczy się od jego własnych czynności, czyli od przekazania filmów i rachunku.", k: "Płaci także wtedy, gdy ma jeszcze uwagi do filmów." },
+      { z: "Przez trzy miesiące pracuje bez pełnej zapłaty, a resztę dostaje miesiąc po zakończeniu umowy. W praktyce kredytuje Kawiarnię. Ustawa wymaga jednak, żeby co najmniej wynagrodzenie według minimalnej stawki godzinowej było wypłacane co miesiąc, i tej części zapis mu nie odbiera.", k: "Chce trzymać wynagrodzenie do końca współpracy, ale część odpowiadającą minimalnej stawce godzinowej i tak musi wypłacać co miesiąc." },
+      { z: "Wygląda jak termin liczony od rachunku, ale rachunek można wystawić dopiero po przyjęciu filmów, więc zapłata i tak zależy od decyzji Kawiarni. Część odpowiadającą minimalnej stawce godzinowej Kawiarnia musi jednak wypłacać co miesiąc.", k: "Płaci dopiero po przyjęciu filmów i otrzymaniu plików źródłowych." }],
+    forma: [
+      { z: "Na polach eksploatacji objętych umową przestaje mieć prawa majątkowe do filmów i nie może ich sprzedać ani udzielać na nie licencji. Na innych polach prawa zachowuje. Twórcą pozostaje.", k: "Może dalej przenieść prawa i sama dochodzić roszczeń. Przeniesienie praw wymaga formy pisemnej." },
+      { z: "Zachowuje prawa, ale nie może pozwalać innym na korzystanie z filmów w tym samym zakresie. Czy sam może z nich wtedy korzystać, zależy od brzmienia wyłączności i może być sporne.", k: "Ma wyłączność bez nabycia praw. Bez zgody w umowie nie może jednak upoważnić innej osoby do korzystania z filmów. Licencja wyłączna wymaga formy pisemnej." },
+      { z: "Umowa nie zastrzega wyłączności, więc to licencja niewyłączna. Może udzielać licencji na te same filmy innym. Umowa nie mówi o czasie trwania ani o terytorium, więc licencja wygaśnie po pięciu latach i obejmuje tylko Polskę.", k: "Nie ma wyłączności, a licencja wygasa po pięciu latach. Bez zgody w umowie nie może też upoważnić innej osoby do korzystania z filmów." }],
+    pola: [
+      { z: "Formuła brzmi jak przepis, ale pól nie wymienia. Umowa obejmuje pola wyraźnie w niej wymienione, a tu wyraźnie wymieniony jest tylko internet. Kawiarnia może twierdzić, że chodzi o więcej, więc o zakres byłby spór.", k: "Część komentatorów uważa, że bez wymienienia pól umowa w tej części może być nieważna. Kawiarnia może więc mieć mniej, niż zakłada." },
+      { z: "Pola są wymienione wprost i wąsko. Każde inne wykorzystanie wymaga nowej zgody, a więc zwykle nowej zapłaty.", k: "Nie może użyć filmów na stronie, na ekranach w lokalu ani w reklamie bez nowej umowy." },
+      { z: "Pola są wymienione wprost, więc sporu o zakres nie ma. Kawiarnia dostaje internet i ekrany w lokalu, a druk i reklama zewnętrzna wymagają nowej zgody.", k: "Ma pewny zakres w internecie i w lokalu, ale nie poza nimi." },
+      { z: "Pola są wymienione wprost, więc sporu nie ma, ale obejmują prawie każde użycie, także druk i reklamę zewnętrzną, bez dopłaty.", k: "Ma szeroki zakres, bo pola są wyraźnie wymienione." }],
+    moment: [
+      { z: "Kawiarnia nabywa prawa, zanim film przyjmie i zanim za niego zapłaci. Gdy nie zapłaci, Zleceniobiorcy zostaje roszczenie o zapłatę, ale prawa już przeszły.", k: "Może korzystać z filmu od razu, także jeśli go nie przyjmie." },
+      { z: "Tak wygląda reguła ustawowa przy przeniesieniu praw, gdy umowa nie mówi inaczej. Dla licencji ustawa takiej reguły nie przewiduje. Kawiarnia może korzystać z filmu przed zapłatą.", k: "Korzysta z filmu od razu po przyjęciu." },
+      { z: "Dopóki Kawiarnia nie zapłaci, publikowanie filmu narusza jego prawa. Daje to argument przy opóźnieniach w płatności.", k: "Musi zapłacić, zanim legalnie opublikuje filmy." }],
+    zalezne: [
+      { z: "Słowo „dostosowywać” brzmi technicznie, ale skrócenie filmu czy zmiana muzyki to ingerencja w film. Zależnie od jej zakresu prawo traktuje ją jako zmianę utworu albo jako jego przeróbkę, a w obu wypadkach bez zgody twórcy nie wolno jej dokonać. Zapis daje tę zgodę z góry, także dla osób, którym Kawiarnia to zleci.", k: "Może zmieniać filmy bez pytania o zgodę." },
+      { z: "Zgoda obejmuje tylko zmiany techniczne. Skrócenie czy nowa muzyka wymagają jego zgody.", k: "Może przyciąć kadr i dodać napisy, ale nie skróci filmu do reklamy bez pytania." },
+      { z: "Zmiany w filmie wymagają jego zgody. Tak jest też wtedy, gdy umowa nic nie mówi, nawet przy przeniesieniu całości praw majątkowych. Bez zgody można wprowadzić tylko zmiany wymuszone oczywistą koniecznością.", k: "Każdą zmianę poza oczywiście konieczną musi uzgadniać, co wydłuża przygotowanie publikacji." }],
+    autorstwo: [
+      { z: "Twórca może zdecydować, że utwór będzie udostępniany bez jego nazwiska, i ten zapis to robi, choć brzmi jak opis zwykłej praktyki marek. Widzowie nie dowiedzą się, kto zrobił filmy, choć Zleceniobiorca nadal jest autorem i może o tym mówić.", k: "Filmy wyglądają jak dzieło samej Kawiarni." },
+      { z: "Buduje rozpoznawalność i zdobywa kolejnych klientów.", k: "Musi pamiętać o oznaczeniu przy każdej publikacji." },
+      { z: "Zapis wygląda na zgodę na oznaczanie, ale to, czy warunki techniczne pozwalają, w praktyce ocenia Kawiarnia. W reklamie czy na ekranie w lokalu oznaczenia może nie być.", k: "Ma swobodę, kiedy oznaczać autora." }],
+    portfolio: [
+      { z: "Zapis brzmi jak zgoda, ale każde użycie zależy od zgody Kawiarni, której może nie udzielić.", k: "Decyduje o każdym pokazaniu filmów poza swoimi kanałami." },
+      { z: "Może pokazać pracę kolejnym klientom. Filmy, których Kawiarnia nie opublikuje, zostają poza portfolio.", k: "Żaden film nie pojawi się poza jej kanałami przed premierą." },
+      { z: "Może pokazać całą pracę. Pokazanie filmu przed jego publikacją może jednak naruszyć poufność z {@poufnosc}.", k: "Filmy mogą pojawić się poza jej kanałami także przed premierą." }],
+    kara: [
+      { z: "To 40 zł za każdy dzień i każdy opóźniony film, bez górnej granicy. Kara należy się bez względu na to, czy Kawiarnia poniosła szkodę. Sąd może zmniejszyć karę rażąco wygórowaną.", k: "Nie musi wykazywać szkody, a kara mobilizuje do terminowości." },
+      { z: "Stawka dzienna jest ta sama, ale za filmy z jednego miesiąca kara nie przekroczy 200 zł.", k: "Ma nacisk na terminowość z przewidywalnym limitem." },
+      { z: "Kawiarnia może żądać odszkodowania, ale musi wykazać szkodę i jej wysokość.", k: "Szkodę z opóźnienia jednego filmu trudno wykazać." }],
+    wady: [
+      { z: "Umowa nie mówi, kiedy film nie odpowiada umowie, a Kawiarnia może wydawać wskazówki co do treści. Odmowa oznacza nagranie filmu od nowa w 3 dni. Liczba odmów nie jest ograniczona.", k: "Może żądać nowego filmu, dopóki nie uzna go za odpowiedni." },
+      { z: "Poprawia tylko to, co odbiega od harmonogramu i wskazówek przekazanych przed nagraniem, i wie, co ma poprawić.", k: "Dostaje poprawki, ale nie może żądać zmian, o których nie powiedziała przed nagraniem." },
+      { z: "Umowa nie mówi, jak ustalić kwotę odpowiadającą wadzie, więc pierwszą ocenę robi Kawiarnia. Na jeden film przypada 100 zł wynagrodzenia.", k: "Może zapłacić mniej bez czekania na poprawki." }],
+    wypowiedzenie: [
+      { z: "Zapis wygląda symetrycznie, ale przy wypowiedzeniu zapłata obejmuje tylko filmy przyjęte. Filmy przekazane i jeszcze nieprzyjęte zostają bez zapłaty. Bez takiego zapisu dający zlecenie płaciłby część wynagrodzenia za dotychczasową pracę. Strony mogą to zmienić, ale wynagrodzenia według minimalnej stawki godzinowej za przepracowane godziny Zleceniobiorca nie może się zrzec.", k: "Rozlicza się tylko z tego, co sama przyjęła." },
+      { z: "Zwykle ma jeszcze co najmniej miesiąc pracy i zapłaty po wypowiedzeniu, chyba że Kawiarnia rozwiąże umowę natychmiast z powodu naruszenia.", k: "Ma czas na znalezienie nowej osoby." },
+      { z: "Bez ważnego powodu nie odejdzie, dopóki nie odda wszystkich filmów. Kawiarnia też jest związana. Co jest ważnym powodem, może być sporne.", k: "Ma pewność, że dostanie wszystkie filmy, ale sama też jest związana." },
+      { z: "Każda strona może wypowiedzieć w każdym czasie. Gdy wypowiada Kawiarnia, płaci część wynagrodzenia za dotychczasową pracę, bez ograniczenia do filmów przyjętych. Zwrot wydatków może być sporny, bo według {@koszty} wynagrodzenie obejmuje wszystkie koszty. Kto wypowiada bez ważnego powodu, odpowiada za szkodę.", k: "Może zakończyć współpracę od razu, płacąc za to, co już zrobiono, a gdy nie ma ważnego powodu, także odszkodowanie." }]
+  };
+
+  /* ---------- zapisy stałe: r 2 poważne skutki, 1 do sprawdzenia, 0 bez punktów (n wyjaśnia dlaczego) */
+  var F = {
+    przedmiot: { r: 0, n: "Za ten zapis nie ma punktów, bo sam nie przesuwa ryzyka na Zleceniobiorcę.", c: "Opis podaje liczbę filmów, czas trwania i sposób ustalania harmonogramu. Umowa nosi nazwę umowy zlecenia, ale o tym, jaką umową jest naprawdę, decyduje jej treść, a przy filmach jako konkretnych rezultatach można by bronić także poglądu, że to umowa o dzieło." },
+    wskazowki: { r: 1, c: "Przepisy o zleceniu zakładają, że przyjmujący zlecenie wykonuje je w sposób wskazany przez dającego zlecenie. Odstąpić od tego sposobu bez jego zgody może tylko wtedy, gdy nie da się jej uzyskać i można przypuszczać, że dający zlecenie zgodziłby się na zmianę. Zapis obejmuje jednak także treść filmów, a razem z {@wady} daje Kawiarni wpływ na to, czy film zostanie przyjęty." },
+    gotowosc: { r: 2, c: "Zapis wygląda technicznie, ale oznacza gotowość na wezwanie z jednodniowym wyprzedzeniem, także wieczorem i w weekend. Film z wydarzenia nie zwiększa wynagrodzenia, bo liczy się do ośmiu filmów. Jeśli Zleceniobiorca nie może przyjść, film nie powstanie w terminie, a to uruchamia zapisy o opóźnieniu z § 6. Za każdą godzinę należy się jednak co najmniej minimalna stawka godzinowa, a przy 800 zł miesięcznie wystarcza ona na około 25 godzin pracy." },
+    koszty: { r: 1, c: "Bez takiego zapisu dający zlecenie zwraca wydatki, które przyjmujący zlecenie poczynił w celu należytego wykonania zlecenia. Tu zwrotu nie ma, więc licencje na muzykę, rekwizyty czy dojazdy na wydarzenia zmniejszają realne wynagrodzenie." },
+    przyjecie: { r: 2, c: "Zapis brzmi jak udogodnienie, ale umowa nie podaje terminu na przyjęcie. Jeśli Kawiarnia filmu nie opublikuje i nic nie napisze, ustawa uzna film za przyjęty dopiero po sześciu miesiącach, czyli długo po zakończeniu umowy. Od przyjęcia mogą zależeć zapłata, chwila przejścia praw i rozliczenie przy wypowiedzeniu." },
+    materialy: { r: 1, c: "Przekazanie plików to przekazanie egzemplarzy, które samo nie przenosi praw autorskich. Kawiarnia dostaje jednak materiał, z którego może złożyć kolejne filmy, a to, w jakim zakresie wolno jej to zrobić, zależy od zapisów § 4 o prawach i zmianach." },
+    kwota: { r: 0, n: "Za ten zapis nie ma punktów, bo ćwiczenie nie ocenia wysokości wynagrodzenia, a ustawa chroni minimalną stawkę godzinową.", c: "Przy umowie zlecenia za każdą godzinę należy się co najmniej minimalna stawka godzinowa, w 2026 roku 31,40 zł brutto. Przy 800 zł miesięcznie wystarcza to na około 25 godzin pracy, a gdy godzin jest więcej, należy się co najmniej stawka minimalna za każdą z nich. Tego prawa nie można się zrzec." },
+    wszystko: { r: 1, c: "Bez takiego zapisu twórcy przysługuje odrębne wynagrodzenie za korzystanie z utworu na każdym odrębnym polu eksploatacji. Ustawa pozwala umówić się inaczej i ten zapis to robi. Im szersze pola w § 4, tym więcej Kawiarnia dostaje za tę samą kwotę." },
+    godziny: { r: 0, n: "Ten zapis chroni także Zleceniobiorcę.", c: "Umowa zlecenia powinna określać sposób potwierdzania liczby godzin, a ten zapis to robi. Zestawienie godzin pozwala sprawdzić, czy 800 zł miesięcznie nie spada poniżej minimalnej stawki godzinowej." },
+    wczesniejsze: { r: 2, c: "Pierwsze zdanie brzmi jak zgoda, a drugie rozszerza ust. 1 na wszystko, co jest w filmie. Kawiarnia może twierdzić, że własna czołówka czy oprawa użyta w filmie wchodzi w zakres przeniesienia albo licencji, bez osobnej zapłaty. Ustawa wymaga wyraźnego zapisu o przeniesieniu praw, więc samodzielna czołówka raczej zostaje przy Zleceniobiorcy, ale spór o to jest realny." },
+    osobisteprawa: { r: 1, c: "Autorskich praw osobistych nie można zbyć ani się ich zrzec, więc zapis ich nie odbiera. Ma jednak zobowiązać Zleceniobiorcę, że nie będzie się na nie powoływał, na przykład gdy Kawiarnia zmieni film albo pominie jego nazwisko. To, jak daleko takie zobowiązanie sięga i czy w całości wiąże, jest sporne." },
+    gwarancja: { r: 2, c: "Osoba trzecia nadal może żądać zapłaty od Kawiarni, ale zwolnienie z odpowiedzialności oznacza, że Zleceniobiorca musi zadbać, żeby Kawiarnia nie poniosła z tego powodu kosztów. Gdy ktoś zgłosi roszczenie, na przykład za muzykę albo grafikę, koszt spada na Zleceniobiorcę. Zapis nie ma górnej granicy." },
+    wizerunek: { r: 0, n: "Za ten zapis nie ma punktów, bo przenosi obowiązek zbierania zgód na Kawiarnię.", c: "Rozpowszechnianie wizerunku co do zasady wymaga zgody osoby na nim przedstawionej. Zapis nakłada obowiązek zbierania zgód na Kawiarnię i pozwala Zleceniobiorcy odmówić nagrania. Warto jednak zestawić go z {@gwarancja}, bo oświadczenie, że filmy nie naruszają praw osób trzecich, obejmuje też wizerunek osób w filmach." },
+    poufnosc: { r: 1, c: "Zapis dotyczy tylko informacji niepublicznych i ma określony czas. Jest jednak szeroki, bo obejmuje wszystkie niepubliczne informacje o Kawiarni, a film przed publikacją też może być informacją o planowanej promocji. Za naruszenie grozi kara z {@karaNDA}." },
+    karaNDA: { r: 2, c: "Kara wynosi 2400 zł, czyli tyle, ile całe wynagrodzenie, i należy się bez względu na wysokość szkody. Na zasadach ogólnych kara zastępuje odszkodowanie, a drugie zdanie może być czytane jako zgoda na żądanie odszkodowania ponad karę. Zapis nie mówi, czy kara należy się za każde naruszenie osobno. Można żądać zmniejszenia kary rażąco wygórowanej, ale rozstrzyga o tym sąd." },
+    konkurencja: { r: 2, c: "Zakaz konkurencji po zakończeniu umowy, za który Zleceniobiorca nic nie dostaje. Kodeks cywilny nie reguluje zakazu konkurencji w umowie zlecenia. Sąd Najwyższy oceniał nieodpłatny zakaz po zakończeniu umowy różnie, w starszym orzecznictwie jako sprzeczny z zasadami współżycia społecznego, w nowszym jako dopuszczalny. Dla pracowników Kodeks pracy wymaga za taki zakaz odszkodowania." },
+    formaty: { r: 2, c: "Pomysły i koncepcje nie są chronione prawem autorskim, chroniony jest sposób ich wyrażenia. Ten zapis tworzy jednak zobowiązanie umowne, więc użycie tego samego pomysłu na film u innego klienta może być naruszeniem umowy, choć nie narusza praw autorskich. Zakaz nie ma ograniczenia w czasie, a słowa „koncepcja” i „format” są nieostre." },
+    straty: { r: 2, c: "Na zasadach ogólnych dłużnik nie odpowiada, gdy niewykonanie wynika z okoliczności, za które odpowiedzialności nie ponosi. Ten zapis zostawia zwolnienie tylko dla siły wyższej, a dłużnik może w umowie przyjąć szerszą odpowiedzialność, choć sąd mógłby taki ogólny zapis czytać wąsko. Zwykłe przeszkody, na przykład choroba czy awaria telefonu, mogą nie zostać uznane za siłę wyższą." },
+    rozwiazanie: { r: 2, c: "Zapis nie odróżnia naruszeń drobnych od poważnych. Według jego brzmienia jednodniowe opóźnienie jednego filmu wystarczy, żeby Kawiarnia zakończyła współpracę z dnia na dzień. Zleceniobiorca ma podobne uprawnienie tylko przy opóźnieniu w zapłacie ({@zaplataRozw}), a z przepisów o zleceniu może wypowiedzieć umowę z ważnych powodów." },
+    sprzet: { r: 0, n: "Ten zapis chroni Zleceniobiorcę.", c: "Zapis przenosi na Kawiarnię ryzyko szkód przy nagraniach w jej lokalu, także tych wyrządzonych przez gości." },
+    zaplataRozw: { r: 0, n: "Ten zapis chroni Zleceniobiorcę.", c: "Zapis daje Zleceniobiorcy wyjście z umowy, gdy Kawiarnia nie płaci. Jest jednak wąski w porównaniu z {@rozwiazanie}, który pozwala Kawiarni rozwiązać umowę przy każdym naruszeniu." },
+    pismo: { r: 0, n: "Za ten zapis nie ma punktów, bo działa tak samo wobec obu stron.", c: "Ustne obietnice ani ustalenia w e-mailu czy komunikatorze, na przykład „dopłacimy za dodatkowe filmy”, nie zmienią umowy, bo forma pisemna wymaga podpisu własnoręcznego albo kwalifikowanego podpisu elektronicznego." }
+  };
+
+  /* ---------- punkty: za wybrany wariant (względem propozycji Kawiarni) i za flagę */
+  var PT = null;
+  var FW = null;
+
+  /* ---------- zapisy działające razem */
+  var C = [
+    [function (S, h) { return !h("osobiste", 1); }, "Druga osoba przy filmie i prawa", "Zapis o wykonaniu dopuszcza pracę innej osoby, a jeśli jej wkład jest twórczy, staje się ona współtwórcą filmu. Zleceniobiorca rozporządza prawami do całych filmów, ale do części stworzonej przez kogoś innego może nie mieć praw, jeśli nie nabędzie ich w umowie z tą osobą."],
+    [function (S, h) { return h("ai", 0); }, "Oświadczenie o prawach i zwolnienie z odpowiedzialności", "Zleceniobiorca oświadcza w {@ai}, że ma prawa do całości filmów, a w {@gwarancja} zwalnia Kawiarnię z odpowiedzialności. Jeśli część filmu wygenerowało AI, oba zapisy mogą obrócić się przeciw niemu."],
+    [function (S, h) { return h("ai", 3); }, "Odpowiedzialność za AI i zwolnienie z odpowiedzialności", "Zleceniobiorca odpowiada za elementy wygenerowane przez AI według {@ai}, a według {@gwarancja} zwalnia Kawiarnię z odpowiedzialności. Oba zapisy kierują koszt ewentualnych roszczeń do niego."],
+    [function (S, h) { return h("pola", 0); }, "Formuła „wszystkie znane pola”", "Umowa bez wymienienia pól eksploatacji to sytuacja, w której obie strony nie wiedzą, co naprawdę przeszło albo na co pozwala licencja. Kawiarnia ryzykuje, że ma mniej, niż zapłaciła, a Zleceniobiorca, że wejdzie w spór."],
+    [function (S, h) { return h("forma", 2); }, "Licencja bez słowa o wyłączności", "Jeśli Kawiarni zależy na tym, żeby filmy były tylko jej, licencja niewyłączna tego nie daje. Po pięciu latach licencja wygasa i obejmuje tylko Polskę, bo umowa nie określa czasu jej trwania ani terytorium."],
+    [function (S, h) { return h("platnosc", 0) || h("platnosc", 3); }, "Przyjęcie filmu w rękach Kawiarni", "Zapłata zależy od przyjęcia filmów, a według {@przyjecie} przyjęcie następuje przez publikację albo oświadczenie Kawiarni, bez terminu. Dopóki Kawiarnia nie przyjmie jednego filmu, termin zapłaty umówionej kwoty za cały miesiąc nie zaczyna biec, a ustawa uzna film za przyjęty dopiero po sześciu miesiącach milczenia. Część odpowiadającą minimalnej stawce godzinowej Kawiarnia musi wypłacać co miesiąc."],
+    [function (S, h) { return h("moment", 0) && h("wypowiedzenie", 0); }, "Prawa przechodzą, zapłata nie", "Prawa przechodzą z przekazaniem pliku, a przy wypowiedzeniu Kawiarnia płaci tylko za filmy przyjęte. Według brzmienia umowy filmy przekazane i nieprzyjęte zostają u Kawiarni razem z prawami, bez zapłaty umówionej kwoty."],
+    [function (S, h) { return h("moment", 0) && h("platnosc", 2); }, "Korzystanie przed zapłatą", "Kawiarnia nabywa prawa z przekazaniem plików i może publikować filmy przez trzy miesiące, zanim zapłaci umówioną kwotę."],
+    [function (S, h) { return h("moment", 2) && h("platnosc", 2); }, "Prawa po zapłacie, zapłata na końcu", "Prawa przejdą dopiero po zapłacie, a zapłata umówionej kwoty jest po zakończeniu umowy. Przez cały czas trwania umowy Kawiarnia nie może legalnie publikować filmów, czyli zapisy przeczą celowi umowy."],
+    [function (S, h) { return h("moment", 1) && (h("platnosc", 0) || h("platnosc", 3)); }, "Przyjęcie decyduje o prawach i o zapłacie", "Zarówno chwila przejścia praw, jak i termin zapłaty zależą od przyjęcia, a przyjęcie zależy od Kawiarni."],
+    [function (S, h) { return h("moment", 1) && h("platnosc", 2); }, "Prawa z przyjęciem, zapłata na końcu", "Prawa przechodzą z przyjęciem filmu, a zapłata umówionej kwoty następuje dopiero po zakończeniu umowy, więc Kawiarnia może korzystać z przyjętych filmów przez cały czas trwania umowy, zanim zapłaci."],
+    [function (S, h) { return h("kara", 0); }, "Kara bez limitu i nagrania na wezwanie", "Kara rośnie za każdy film i każdy dzień bez górnej granicy, a {@gotowosc} pozwala wezwać Zleceniobiorcę na nagranie z jednodniowym wyprzedzeniem."],
+    [function (S, h) { return S.kara < 2; }, "Kara i odszkodowanie", "Na zasadach ogólnych kara umowna zastępuje odszkodowanie, a odszkodowania ponad karę można żądać, gdy strony tak postanowiły. {@straty} osobno przewiduje odpowiedzialność za szkodę z opóźnienia. Czy to oznacza zgodę na odszkodowanie ponad karę, rozstrzygałby sąd przy wykładni umowy."],
+    [function (S, h) { return h("kara", 2); }, "Zasady ogólne, ale z wyjątkiem", "Kary nie ma, ale {@straty} zostaje. Zleceniobiorca odpowiada za szkodę z opóźnienia we wszystkich wypadkach poza siłą wyższą, czyli szerzej niż na zasadach ogólnych."],
+    [function (S, h) { return h("wady", 0) && S.kara < 2; }, "Odmowa przyjęcia i kara", "Po odmowie przyjęcia Zleceniobiorca ma 3 dni na nowy film. Umowa nie mówi, czy w tym czasie kara za opóźnienie już biegnie, więc to może być sporne."],
+    [function (S, h) { return h("wady", 0); }, "Wskazówki i odmowa przyjęcia", "Kawiarnia może wydawać wskazówki co do treści według {@wskazowki}, a film, który ich nie uwzględnia, może uznać za nieodpowiadający umowie. Razem te zapisy dają jej dużą swobodę w żądaniu nowych filmów."],
+    [function (S, h) { return h("zalezne", 0); }, "Zmiany i prawa osobiste", "Kawiarnia może zmieniać długość, napisy i muzykę, także rękami innych osób, a {@osobisteprawa} ma zobowiązać Zleceniobiorcę, że nie będzie się powoływał na prawa osobiste, gdyby zmiany mu nie odpowiadały."],
+    [function (S, h) { return !h("autorstwo", 1) && h("portfolio", 0); }, "Praca bez śladu", "Filmy mogą być publikowane bez nazwiska autora, a pokazanie ich w portfolio zależy od zgody Kawiarni. Po trzech miesiącach pracy Zleceniobiorca może nie mieć czego pokazać kolejnym klientom, a {@konkurencja} i {@formaty} dodatkowo ograniczają jego pracę dla innych."],
+    [function (S, h) { return h("portfolio", 2); }, "Portfolio i poufność", "Zleceniobiorca może pokazywać filmy w portfolio, ale film przed publikacją może być informacją o planowanej promocji. Pokazanie go za wcześnie może naruszyć {@poufnosc}, za co grozi kara 2400 zł."],
+    [function (S, h) { return h("wypowiedzenie", 2); }, "Związanie i natychmiastowe rozwiązanie", "Strony nie mogą wypowiedzieć umowy przed ostatnim filmem, ale {@rozwiazanie} pozwala Kawiarni rozwiązać ją natychmiast przy każdym naruszeniu. Zleceniobiorca ma takie wyjście tylko przy opóźnieniu w zapłacie i z ważnych powodów."],
+    [function (S, h) { return h("forma", 0); }, "Własna czołówka w przeniesieniu", "Przy przeniesieniu praw Kawiarnia może twierdzić na podstawie {@wczesniejsze}, że przeniesienie obejmuje także wcześniejsze elementy użyte w filmach, na przykład czołówkę."],
+    [function (S, h) { return h("osobiste", 1); }, "Osobiste wykonanie i siła wyższa", "Umowa nie przewiduje zastępstwa, a od odpowiedzialności za szkodę z opóźnienia zwalnia według {@straty} tylko siła wyższa. Czy choroba będzie za nią uznana i czy pozwala przekazać pracę innej osobie, może być sporne."]
+  ];
+
+  /* ---------- sytuacje z życia umowy */
+  function scen(S) {
+    var out = [], t = "";
+    if (S.kara === 0) t = "Według umowy kara wynosiłaby 40 zł za każdy dzień i każdy film, czyli 640 zł za dwa filmy po osiem dni, a to więcej niż trzy czwarte wynagrodzenia za miesiąc. Zleceniobiorca może się bronić tym, że opóźnienie wynikło z choroby, za którą nie odpowiada, a Kawiarnia tym, że {@straty} zwalnia go tylko przy sile wyższej. Rozstrzygnięcie byłoby sporne.";
+    if (S.kara === 1) t = "Według umowy kara wynosiłaby 640 zł, ale limit ogranicza ją do 200 zł. To, czy kara należy się przy opóźnieniu z powodu choroby, byłoby sporne.";
+    if (S.kara === 2) t = "Kary nie ma. Kawiarnia może żądać odszkodowania, jeśli wykaże szkodę, a {@straty} zwalnia Zleceniobiorcę tylko przy sile wyższej.";
+    t += " Na podstawie {@rozwiazanie} Kawiarnia może też rozwiązać umowę ze skutkiem natychmiastowym.";
+    if (S.osobiste === 0) t += " Zleceniobiorca mógł oddać montaż innej osobie, ale nagrania musiał zrobić sam.";
+    if (S.osobiste === 1) t += " Umowa nie przewiduje zastępstwa, więc przekazanie pracy innej osobie na czas choroby byłoby sporne.";
+    if (S.osobiste === 2) t += " Zleceniobiorca mógł wyznaczyć zastępcę i zawiadomić Kawiarnię, co ograniczyłoby jego odpowiedzialność do starannego wyboru zastępcy.";
+    out.push(["Zleceniobiorca choruje i oddaje dwa filmy z drugiego miesiąca osiem dni po terminie.", t]);
+
+    var u = "";
+    if (S.wypowiedzenie === 0) u = "Umowa kończy się po dwóch tygodniach. Filmy z drugiego miesiąca nie zostały przyjęte, bo według {@przyjecie} przyjęcie następuje przez publikację albo oświadczenie, więc według brzmienia umowy nie ma za nie zapłaty. Zleceniobiorca może jednak żądać co najmniej wynagrodzenia według minimalnej stawki godzinowej za przepracowane godziny, a o tym, czy Kawiarnia mogła uzależnić zapłatę od własnej decyzji o przyjęciu, rozstrzygałby sąd.";
+    if (S.wypowiedzenie === 1) u = "Umowa kończy się najwcześniej na koniec kolejnego miesiąca kalendarzowego, więc praca i zapłata trwają jeszcze co najmniej miesiąc.";
+    if (S.wypowiedzenie === 2) u = "Kawiarnia nie może wypowiedzieć umowy przed ostatnim filmem bez ważnego powodu. Może ją natomiast rozwiązać natychmiast na podstawie {@rozwiazanie}, jeśli dojdzie do naruszenia.";
+    if (S.wypowiedzenie === 3) u = "Kawiarnia może wypowiedzieć umowę w każdej chwili, ale płaci część wynagrodzenia za dotychczasową pracę, także za filmy nieprzyjęte, a bez ważnego powodu odpowiada też za szkodę.";
+    if (S.platnosc === 0 || S.platnosc === 3) u += " Termin zapłaty umówionej kwoty za drugi miesiąc liczy się od przyjęcia filmów, które nie nastąpiło.";
+    if (S.platnosc === 1) u += " Termin zapłaty za drugi miesiąc biegnie od doręczenia rachunku, niezależnie od przyjęcia.";
+    if (S.platnosc === 2) u += " Zapłata umówionej kwoty miała nastąpić 30 dni po zakończeniu umowy, ale część według minimalnej stawki godzinowej Kawiarnia musiała wypłacać co miesiąc.";
+    if (S.moment === 0) u += " Prawa do filmów przeszły z przekazaniem plików, więc Kawiarnia może je opublikować także po rozstaniu.";
+    if (S.moment === 1) u += " Filmy nie zostały przyjęte, więc prawa do nich nie przeszły. Gdy jednak Kawiarnia je opublikuje, publikacja oznacza przyjęcie według {@przyjecie}.";
+    if (S.moment === 2) u += " Prawa przechodzą z zapłatą, więc bez zapłaty Kawiarnia nie może legalnie opublikować filmów.";
+    out.push(["Kawiarnia otrzymuje wszystkie filmy z drugiego miesiąca, nie publikuje ich i wypowiada umowę.", u]);
+
+    var r = "";
+    if (S.pola === 0) r = "Umowa wyraźnie wymienia tylko internet, więc to, czy obejmuje reklamę na przystanku, jest sporne.";
+    if (S.pola === 1) r = "Reklama na przystanku nie mieści się w polach eksploatacji, więc Kawiarnia potrzebuje nowej zgody Zleceniobiorcy.";
+    if (S.pola === 2) r = "Pola są wymienione wprost, ale reklamy zewnętrznej wśród nich nie ma, więc Kawiarnia potrzebuje nowej zgody Zleceniobiorcy.";
+    if (S.pola === 3) r = "Reklama zewnętrzna jest wśród wymienionych pól, więc takie użycie mieści się w umowie.";
+    if (S.zalezne === 0) r += " Skrócenie filmu mieści się w zgodzie na dostosowanie, także gdy robi to agencja.";
+    if (S.zalezne === 1) r += " Skrócenie wykracza poza zmianę formatu i napisy, więc wymaga zgody Zleceniobiorcy.";
+    if (S.zalezne === 2) r += " Skrócenie wymaga zgody Zleceniobiorcy.";
+    if (S.forma >= 1) r += " Przy licencji, także wyłącznej, upoważnienie innej osoby do korzystania z filmu wymaga zgody w umowie, a ta umowa jej nie zawiera, co może mieć znaczenie przy współpracy z agencją.";
+    if (S.forma === 2) r += " Licencja jest też niewyłączna, więc prawo autorskie nie przeszkadza w udzieleniu licencji na ten sam film innym, choć film z marką i gośćmi Kawiarni trudno byłoby wykorzystać gdzie indziej.";
+    if (S.autorstwo === 1) r += " Kawiarnia zobowiązała się oznaczać autora w opisie publikacji, a reklama na przystanku takiego opisu nie ma.";
+    if (S.autorstwo === 2) r += " Oznaczenie zależy od warunków technicznych, więc na ekranie przystankowym może go nie być.";
+    out.push(["Kawiarnia skraca jeden film i oddaje go agencji, która wyświetla go w reklamie na przystanku.", r]);
+
+    var m = "Właściciel praw może żądać zapłaty od Kawiarni. Według {@koszty} koszty licencji na muzykę mieszczą się w wynagrodzeniu Zleceniobiorcy, a według {@gwarancja} zwalnia on Kawiarnię z odpowiedzialności, więc Kawiarnia będzie żądać tej kwoty od niego, bez górnej granicy.";
+    if (S.zalezne === 0) m += " Jeśli muzykę zmieniła Kawiarnia albo agencja przy dostosowaniu filmu, przerzucenie kosztu na Zleceniobiorcę byłoby sporne.";
+    if (S.ai === 0) m += " Oświadczenie z {@ai} o prawach do całości filmów dodatkowo obciąża Zleceniobiorcę.";
+    if (S.ai === 3) m += " Według {@ai} Zleceniobiorca odpowiada też za elementy wygenerowane przez AI.";
+    out.push(["Właściciel praw do muzyki z jednego filmu zgłasza roszczenie wobec Kawiarni.", m]);
+
+    var n = "Zakaz z {@konkurencja} trwa sześć miesięcy, więc to zlecenie wchodzi w jego zakres. Ważność takiego nieodpłatnego zakazu oceniano w orzecznictwie różnie. Także po sześciu miesiącach {@formaty} nie pozwala użyć koncepcji i formatów opracowanych dla Kawiarni.";
+    if (S.portfolio === 0) n += " Pokazanie fragmentów filmów w portfolio wymaga zgody Kawiarni.";
+    if (S.portfolio === 1) n += " Może pokazać filmy, które Kawiarnia opublikowała.";
+    if (S.portfolio === 2) n += " Może pokazać filmy, o ile nie ujawni przy tym informacji poufnych.";
+    if (S.forma === 0) n += " Prawa do filmów przeszły na Kawiarnię, a według {@wczesniejsze} Kawiarnia może twierdzić, że także do czołówki użytej w filmach.";
+    if (S.forma === 2) n += " Licencja jest niewyłączna, więc może udzielić licencji na te same filmy innej kawiarni, o ile nie narusza przy tym zakazu z {@konkurencja}.";
+    out.push(["Miesiąc po zakończeniu umowy inna kawiarnia z Poznania proponuje Zleceniobiorcy zlecenie i chce zobaczyć jego filmy.", n]);
+    return out;
+  }
+
+  /* ---------- wersja angielska klucza: te same identyfikatory, kolejność i warunki co wyżej */
+  var K_EN = {
+    osobiste: [
+      { z: "They may hand the editing to someone else, but they are liable for that person as for themselves. Where a substitute is allowed and the mandatary promptly notifies the mandator, the law limits liability to choosing the substitute with due care, and this term removes that limit. The person doing the editing may also become a co-author of the film if their contribution is creative.", k: "Has one person responsible for everything, even if someone else does the editing." },
+      { z: "They film and edit themselves, so they are not liable for anyone else's work and there is no co-authorship issue. The contract does not provide for a substitute, so whether the work could be handed to someone else in case of illness would be disputable.", k: "Knows who makes the films and whose style it gets." },
+      { z: "They may hand the work to a substitute. After notifying the Café they are liable only for choosing the substitute with due care, and the substitute is also directly liable to the Café.", k: "Has to accept work by another person, but knows who it is." }],
+    ai: [
+      { z: "They may use AI, but they make a statement that may turn out to be untrue. Elements generated without human creative input may not be works, so no copyright in them belongs to the Contractor.", k: "Gets an assurance about rights to the whole film that may have no basis for the AI-generated part." },
+      { z: "They may use AI. Telling the Café when AI is used to create content lets the Café judge which elements may be unprotected and protects the Contractor from the accusation of hiding it.", k: "Knows which elements may be unprotected." },
+      { z: "The statement about rights to the whole film is gone, but the contract does not say which functions of editing software are generative, so the line between allowed and forbidden tools may be disputable.", k: "Has more certainty that the films are human work." },
+      { z: "It sounds careful, but the Contractor takes on liability for elements generated by the tool, whose content they do not fully control. The term also does not say which elements were made with AI, so the Café does not know whether they are protected.", k: "Has an assurance that the Contractor will bear the cost of any claims." }],
+    platnosc: [
+      { z: "The payment date depends on acceptance of the films, and acceptance depends on the Café. One film that is not accepted holds back payment of the agreed sum for the whole month, although the Café must still pay the part corresponding to the minimum hourly rate every month.", k: "Pays for a month only once it has accepted all its films." },
+      { z: "The deadline runs from the Contractor's own actions, that is from handing over the films and the bill.", k: "Pays even if it still has comments on the films." },
+      { z: "For three months they work without full pay and receive the rest a month after the contract ends. In practice they lend money to the Café. The law, however, requires that at least the pay based on the minimum hourly rate is paid every month, and this term cannot take that part away.", k: "Wants to keep the fee until the end of the cooperation, but must still pay the part corresponding to the minimum hourly rate every month." },
+      { z: "It looks like a deadline running from the bill, but the bill can be issued only after the films are accepted, so payment still depends on the Café's decision. The Café must, however, pay the part corresponding to the minimum hourly rate every month.", k: "Pays only after accepting the films and receiving the source files." }],
+    forma: [
+      { z: "In the fields of exploitation covered by the contract they lose the economic rights to the films and cannot sell or license them. In other fields they keep the rights. They remain the author.", k: "May transfer the rights further and enforce them itself. A transfer of rights must be made in writing." },
+      { z: "They keep the rights but cannot allow others to use the films in the same scope. Whether they can use the films themselves depends on how the exclusivity is worded and may be disputable.", k: "Has exclusivity without acquiring the rights. Without consent in the contract, however, it cannot authorise anyone else to use the films. An exclusive licence must be in writing." },
+      { z: "The contract does not reserve exclusivity, so this is a non-exclusive licence. They may license the same films to others. The contract says nothing about duration or territory, so the licence expires after five years and covers only Poland.", k: "Has no exclusivity, and the licence expires after five years. Without consent in the contract it also cannot authorise anyone else to use the films." }],
+    pola: [
+      { z: "The wording sounds like a statute, but it does not list any fields. The contract covers the fields expressly listed in it, and here only the internet is expressly listed. The Café may argue that more is covered, so the scope would be disputed.", k: "Some commentators take the view that without listing the fields the contract may be invalid in that part. The Café may therefore have less than it assumes." },
+      { z: "The fields are listed expressly and narrowly. Any other use requires new consent, and usually new payment.", k: "Cannot use the films on its website, on screens in the café or in advertising without a new agreement." },
+      { z: "The fields are listed expressly, so there is no dispute about scope. The Café gets the internet and screens on its premises, while print and outdoor advertising require new consent.", k: "Has a certain scope on the internet and on its premises, but not beyond." },
+      { z: "The fields are listed expressly, so there is no dispute, but they cover almost every use, including print and outdoor advertising, at no extra pay.", k: "Has a broad scope because the fields are expressly listed." }],
+    moment: [
+      { z: "The Café acquires the rights before it accepts and pays for the film. If it does not pay, the Contractor has a claim for payment, but the rights have already passed.", k: "May use the film immediately, even if it does not accept it." },
+      { z: "This is the statutory rule for a transfer of rights where the contract says nothing else. The law has no such rule for licences. The Café may use the film before paying.", k: "Uses the film immediately after accepting it." },
+      { z: "Until the Café pays, publishing the film infringes the Contractor's rights. This gives them leverage if payment is late.", k: "Must pay before it can lawfully publish the films." }],
+    zalezne: [
+      { z: "“Adapt” sounds technical, but shortening a film or changing its music interferes with the film. Depending on how far it goes, the law treats it as a change to the work or as an adaptation of it, and in both cases it may not be done without the author's consent. This term gives that consent in advance, also for anyone the Café commissions.", k: "May change the films without asking for consent." },
+      { z: "The consent covers only technical changes. Shortening a film or adding new music requires the Contractor's consent.", k: "May crop the frame and add subtitles, but cannot shorten a film for an advert without asking." },
+      { z: "Changes to the film require the Contractor's consent. This is also the case when the contract says nothing, even when all economic rights are transferred. Without consent, only changes required by obvious necessity may be made.", k: "Has to agree every change other than an obviously necessary one, which slows down publication." }],
+    autorstwo: [
+      { z: "An author may decide that a work will be made available without their name, and this term does exactly that, although it reads like ordinary brand practice. Viewers will not know who made the films, although the Contractor remains the author and may say so.", k: "The films look as if the Café made them itself." },
+      { z: "Builds recognition and wins further clients.", k: "Must remember to credit the author in every post." },
+      { z: "The term looks like consent to credit the author, but in practice the Café decides whether the technical conditions allow it. In an advert or on a screen in the café there may be no credit.", k: "Is free to decide when to credit the author." }],
+    portfolio: [
+      { z: "It sounds like permission, but every use depends on the Café's consent, which it may refuse.", k: "Decides on every showing of the films outside its own channels." },
+      { z: "May show the work to future clients. Films that the Café does not publish stay out of the portfolio.", k: "No film will appear outside its channels before release." },
+      { z: "May show all the work. Showing a film before it is published may, however, breach the confidentiality term in {@poufnosc}.", k: "The films may appear outside its channels even before release." }],
+    kara: [
+      { z: "That is PLN 40 for every day and every delayed film, with no upper limit. The penalty is due whether or not the Café suffered any damage. A court may reduce a grossly excessive penalty.", k: "Does not have to prove damage, and the penalty encourages punctuality." },
+      { z: "The daily rate is the same, but for the films of one month the penalty will not exceed PLN 200.", k: "Has pressure for punctuality with a predictable cap." },
+      { z: "The Café may claim damages but must prove the damage and its amount.", k: "Damage caused by the delay of a single film is hard to prove." }],
+    wady: [
+      { z: "The contract does not say when a film fails to conform, and the Café may give instructions on content. Refusal means making the film again within 3 days. There is no limit on the number of refusals.", k: "May demand a new film until it considers it acceptable." },
+      { z: "They fix only what departs from the schedule and the instructions given before filming, and they know what to fix.", k: "Gets corrections, but cannot demand changes it did not mention before filming." },
+      { z: "The contract does not say how to set the amount corresponding to the defect, so the Café makes the first assessment. Each film is worth PLN 100 of the fee.", k: "May pay less without waiting for corrections." }],
+    wypowiedzenie: [
+      { z: "The term looks symmetrical, but on termination payment covers only accepted films. Films handed over but not yet accepted remain unpaid. Without such a term the mandator would pay part of the fee for the work done so far. The parties may change that, but the Contractor cannot waive pay at the minimum hourly rate for the hours worked.", k: "Settles only for what it has accepted." },
+      { z: "Usually they still have at least one month of work and pay after notice, unless the Café terminates immediately because of a breach.", k: "Has time to find someone new." },
+      { z: "Without good cause they cannot leave until all films are handed over. The Café is bound too. What counts as good cause may be disputable.", k: "Is sure to get all the films, but is bound as well." },
+      { z: "Either party may terminate at any time. If the Café terminates, it pays part of the fee for the work done so far, not only for accepted films. Reimbursement of expenses may be disputable, because under {@koszty} the fee covers all costs. A party that terminates without good cause is liable for damage.", k: "May end the cooperation at once, paying for what has been done, and if there is no good cause, also damages." }]
+  };
+
+  var F_EN = {
+    przedmiot: { n: "There are no points for this term, because on its own it does not shift risk to the Contractor.", c: "It states the number of films, the term and how the schedule is set. The contract is called a mandate contract, but what kind of contract it really is depends on its content, and since the films are specific results one could also argue that it is a contract for specific work (umowa o dzieło)." },
+    wskazowki: { c: "The rules on mandate assume that the mandatary performs the work in the way indicated by the mandator. They may depart from it without consent only if consent cannot be obtained and it can be assumed that the mandator would agree to the change. This term, however, also covers the content of the films, and together with {@wady} it gives the Café influence over whether a film is accepted." },
+    gotowosc: { c: "The term looks technical, but it means being on call with one day's notice, including evenings and weekends. A film of an event does not increase the fee, because it counts towards the eight films. If the Contractor cannot come, the film will not be made on time, which triggers the delay terms in § 6. Still, at least the minimum hourly rate is due for every hour, and at PLN 800 a month that covers about 25 hours of work." },
+    koszty: { c: "Without such a term the mandator reimburses expenses that the mandatary incurred to perform the mandate properly. Here there is no reimbursement, so music licences, props or travel to events reduce the real pay." },
+    przyjecie: { c: "The term sounds convenient, but the contract sets no deadline for acceptance. If the Café neither publishes the film nor says anything, the law treats the film as accepted only after six months, long after the contract has ended. Payment, the moment the rights pass and the settlement on termination may all depend on acceptance." },
+    materialy: { c: "Handing over files means handing over copies, which on its own does not transfer copyright. The Café does, however, get material from which it can assemble further films, and how far it may do so depends on the terms in § 4 on rights and changes." },
+    kwota: { n: "There are no points for this term, because the exercise does not assess the amount of the fee and the law protects the minimum hourly rate.", c: "Under a mandate contract at least the minimum hourly rate is due for every hour, PLN 31.40 gross in 2026. At PLN 800 a month that covers about 25 hours of work, and if there are more hours, at least the minimum rate is due for each of them. This right cannot be waived." },
+    wszystko: { c: "Without such a term the author is entitled to separate remuneration for use of the work in each separate field of exploitation. The law allows the parties to agree otherwise, and this term does so. The broader the fields in § 4, the more the Café gets for the same price." },
+    godziny: { n: "This term also protects the Contractor.", c: "A mandate contract should set out how the number of hours is confirmed, and this term does so. The summary of hours makes it possible to check whether PLN 800 a month falls below the minimum hourly rate." },
+    wczesniejsze: { c: "The first sentence sounds like permission, while the second extends section 1 to everything in the film. The Café may argue that the Contractor's own intro or graphics used in a film fall within the transfer or licence, without separate payment. The law requires an express term to transfer rights, so a stand-alone intro most likely stays with the Contractor, but a dispute about it is real." },
+    osobisteprawa: { c: "Moral rights cannot be transferred or waived, so the term does not take them away. It is meant, however, to oblige the Contractor not to rely on them, for example when the Café changes a film or leaves out the Contractor's name. How far such an undertaking reaches and whether it is fully binding is disputed." },
+    gwarancja: { c: "A third party may still claim payment from the Café, but holding the Café harmless means that the Contractor must ensure the Café bears no cost as a result. If someone makes a claim, for example over music or graphics, the cost falls on the Contractor. The term has no upper limit." },
+    wizerunek: { n: "There are no points for this term, because it places the duty to collect consents on the Café.", c: "Disseminating a person's image generally requires the consent of the person shown. The term places the duty to collect consents on the Café and lets the Contractor refuse to film. It is worth reading together with {@gwarancja}, however, because the statement that the films do not infringe third-party rights also covers the image of people in the films." },
+    poufnosc: { c: "The term covers only non-public information and has a fixed duration. It is broad, however, because it covers all non-public information about the Café, and a film before publication may also be information about a planned promotion. A breach carries the penalty in {@karaNDA}." },
+    karaNDA: { c: "The penalty is PLN 2,400, as much as the whole fee, and is due regardless of the amount of damage. Under the general rules a penalty replaces damages, and the second sentence may be read as consent to claim damages above the penalty. The term does not say whether the penalty is due for each breach separately. A grossly excessive penalty can be reduced, but a court decides." },
+    konkurencja: { c: "A post-contract non-compete clause for which the Contractor receives nothing. The Civil Code does not regulate non-compete clauses in mandate contracts. The Supreme Court of Poland has assessed an unpaid post-contract non-compete in different ways, in older case law as contrary to the principles of community life, in more recent case law as permissible. For employees, the Labour Code requires compensation for such a clause." },
+    formaty: { c: "Ideas and concepts are not protected by copyright, only the way they are expressed is. This term, however, creates a contractual obligation, so using the same idea for a film for another client may breach the contract even though it does not infringe copyright. The ban has no time limit, and the words “concept” and “format” are vague." },
+    straty: { c: "Under the general rules a debtor is not liable if non-performance results from circumstances for which they are not responsible. This term leaves an exemption only for force majeure, and a debtor may accept wider liability in the contract, although a court might read such a general term narrowly. Ordinary obstacles, such as illness or a broken phone, may not be treated as force majeure." },
+    rozwiazanie: { c: "The term does not distinguish minor breaches from serious ones. On its wording, a one-day delay with one film is enough for the Café to end the cooperation overnight. The Contractor has a similar right only if payment is late ({@zaplataRozw}), and under the rules on mandate may terminate for good cause." },
+    sprzet: { n: "This term protects the Contractor.", c: "The term places on the Café the risk of damage during filming on its premises, including damage caused by guests." },
+    zaplataRozw: { n: "This term protects the Contractor.", c: "The term gives the Contractor a way out if the Café does not pay. It is narrow, however, compared with {@rozwiazanie}, which lets the Café terminate for any breach." },
+    pismo: { n: "There are no points for this term, because it works the same way for both parties.", c: "Oral promises or arrangements by email or messenger, such as “we will pay extra for additional films”, will not change the contract, because written form requires a handwritten signature or a qualified electronic signature." }
+  };
+
+  /* tytuły i treści w tej samej kolejności co tablica C */
+  var C_EN = [
+    ["A second person on the film and rights", "The term on performance allows another person to work on the film, and if their contribution is creative, they become a co-author. The Contractor disposes of the rights to the whole films, but may have no rights to the part created by someone else unless they acquire them in a contract with that person."],
+    ["Statement on rights and holding harmless", "The Contractor states in {@ai} that they hold the rights to the whole films and in {@gwarancja} holds the Café harmless. If part of a film was generated by AI, both terms may turn against them."],
+    ["Liability for AI and holding harmless", "Under {@ai} the Contractor is liable for AI-generated elements, and under {@gwarancja} holds the Café harmless. Both terms direct the cost of any claims to the Contractor."],
+    ["The “all known fields” formula", "A contract that does not list the fields of exploitation leaves both parties unsure what has actually passed or what the licence allows. The Café risks having less than it paid for, and the Contractor risks a dispute."],
+    ["A licence with no word on exclusivity", "If the Café wants the films to be its alone, a non-exclusive licence does not give it that. After five years the licence expires, and it covers only Poland, because the contract sets neither its duration nor its territory."],
+    ["Acceptance in the Café's hands", "Payment depends on acceptance of the films, and under {@przyjecie} acceptance happens by publication or a statement from the Café, with no deadline. Until the Café accepts one film, the payment period for the agreed sum for the whole month does not start, and the law treats the film as accepted only after six months of silence. The Café must pay the part corresponding to the minimum hourly rate every month."],
+    ["Rights pass, payment does not", "The rights pass when the file is handed over, and on termination the Café pays only for accepted films. On the wording of the contract, films handed over but not accepted stay with the Café together with the rights, without payment of the agreed sum."],
+    ["Use before payment", "The Café acquires the rights when the files are handed over and may publish the films for three months before paying the agreed sum."],
+    ["Rights after payment, payment at the end", "The rights pass only after payment, and the agreed sum is paid after the contract ends. Throughout the contract the Café cannot lawfully publish the films, so the terms contradict the purpose of the contract."],
+    ["Acceptance decides both rights and payment", "Both the moment the rights pass and the payment date depend on acceptance, and acceptance depends on the Café."],
+    ["Rights on acceptance, payment at the end", "The rights pass when a film is accepted, while the agreed sum is paid only after the contract ends, so the Café may use accepted films throughout the contract before paying."],
+    ["Unlimited penalty and filming on call", "The penalty grows for every film and every day with no upper limit, and {@gotowosc} lets the Café call the Contractor to film with one day's notice."],
+    ["Penalty and damages", "Under the general rules a contractual penalty replaces damages, and damages above the penalty may be claimed if the parties so agreed. {@straty} separately provides for liability for damage caused by delay. Whether this means consent to damages above the penalty would be decided by a court interpreting the contract."],
+    ["General rules, with an exception", "There is no penalty, but {@straty} remains. The Contractor is liable for damage caused by delay in all cases except force majeure, which is wider than under the general rules."],
+    ["Refusal to accept and the penalty", "After a refusal to accept, the Contractor has 3 days to make a new film. The contract does not say whether the delay penalty is already running during that time, so this may be disputable."],
+    ["Instructions and refusal to accept", "Under {@wskazowki} the Café may give instructions on content, and it may treat a film that does not follow them as not conforming to the contract. Together these terms give it wide latitude to demand new films."],
+    ["Changes and moral rights", "The Café may change the length, subtitles and music, also through others, and {@osobisteprawa} is meant to oblige the Contractor not to rely on moral rights if they object to the changes."],
+    ["Work without a trace", "The films may be published without the author's name, and showing them in a portfolio depends on the Café's consent. After three months of work the Contractor may have nothing to show future clients, and {@konkurencja} and {@formaty} further restrict their work for others."],
+    ["Portfolio and confidentiality", "The Contractor may show the films in a portfolio, but a film before publication may be information about a planned promotion. Showing it too early may breach {@poufnosc}, which carries a penalty of PLN 2,400."],
+    ["Bound by the contract and immediate termination", "The parties cannot give notice before the last film, but {@rozwiazanie} lets the Café terminate immediately for any breach. The Contractor has such a way out only if payment is late and for good cause."],
+    ["Own intro in the transfer", "With a transfer of rights, the Café may argue under {@wczesniejsze} that the transfer also covers earlier elements used in the films, such as an intro."],
+    ["Personal performance and force majeure", "The contract does not provide for a substitute, and under {@straty} only force majeure releases the Contractor from liability for delay. Whether illness would count as force majeure and whether it allows the work to be handed to someone else may be disputable."]
+  ];
+
+  function scenEN(S) {
+    var out = [], t = "";
+    if (S.kara === 0) t = "Under the contract the penalty would be PLN 40 for every day and every film, that is PLN 640 for two films eight days late, which is more than three quarters of the monthly fee. The Contractor may argue that the delay resulted from illness, for which they are not responsible, and the Café that {@straty} releases them only in the case of force majeure. The outcome would be disputable.";
+    if (S.kara === 1) t = "Under the contract the penalty would be PLN 640, but the cap limits it to PLN 200. Whether the penalty is due when the delay is caused by illness would be disputable.";
+    if (S.kara === 2) t = "There is no penalty. The Café may claim damages if it proves them, and {@straty} releases the Contractor only in the case of force majeure.";
+    t += " Under {@rozwiazanie} the Café may also terminate the contract with immediate effect.";
+    if (S.osobiste === 0) t += " The Contractor could hand the editing to someone else, but had to do the filming personally.";
+    if (S.osobiste === 1) t += " The contract does not provide for a substitute, so handing the work to someone else during illness would be disputable.";
+    if (S.osobiste === 2) t += " The Contractor could appoint a substitute and notify the Café, which would limit their liability to choosing the substitute with due care.";
+    out.push(["The Contractor falls ill and hands over two films of the second month eight days late.", t]);
+
+    var u = "";
+    if (S.wypowiedzenie === 0) u = "The contract ends after two weeks. The films of the second month have not been accepted, because under {@przyjecie} acceptance happens by publication or a statement, so on the wording of the contract they are not paid for. The Contractor may, however, claim at least pay at the minimum hourly rate for the hours worked, and whether the Café could make payment depend on its own decision to accept would be decided by a court.";
+    if (S.wypowiedzenie === 1) u = "The contract ends at the earliest at the end of the following calendar month, so work and pay continue for at least another month.";
+    if (S.wypowiedzenie === 2) u = "The Café cannot give notice before the last film without good cause. It may, however, terminate immediately under {@rozwiazanie} if a breach occurs.";
+    if (S.wypowiedzenie === 3) u = "The Café may give notice at any time, but it pays part of the fee for the work done so far, including films not accepted, and without good cause it is also liable for damage.";
+    if (S.platnosc === 0 || S.platnosc === 3) u += " The payment period for the agreed sum for the second month runs from acceptance of the films, which has not happened.";
+    if (S.platnosc === 1) u += " The payment period for the second month runs from delivery of the bill, regardless of acceptance.";
+    if (S.platnosc === 2) u += " The agreed sum was to be paid 30 days after the contract ends, but the Café had to pay the part at the minimum hourly rate every month.";
+    if (S.moment === 0) u += " The rights to the films passed when the files were handed over, so the Café may publish them even after the parties part ways.";
+    if (S.moment === 1) u += " The films were not accepted, so the rights did not pass. If the Café publishes them, however, publication means acceptance under {@przyjecie}.";
+    if (S.moment === 2) u += " The rights pass on payment, so without paying the Café cannot lawfully publish the films.";
+    out.push(["The Café receives all films of the second month, does not publish them and gives notice of termination.", u]);
+
+    var r = "";
+    if (S.pola === 0) r = "The contract expressly mentions only the internet, so whether it covers an advert at a bus stop is disputable.";
+    if (S.pola === 1) r = "An advert at a bus stop is outside the fields of exploitation, so the Café needs new consent from the Contractor.";
+    if (S.pola === 2) r = "The fields are listed expressly, but outdoor advertising is not among them, so the Café needs new consent from the Contractor.";
+    if (S.pola === 3) r = "Outdoor advertising is among the listed fields, so this use is covered by the contract.";
+    if (S.zalezne === 0) r += " Shortening the film falls within the consent to adapt it, also when the agency does it.";
+    if (S.zalezne === 1) r += " Shortening goes beyond changing the format and subtitles, so it requires the Contractor's consent.";
+    if (S.zalezne === 2) r += " Shortening requires the Contractor's consent.";
+    if (S.forma >= 1) r += " With a licence, including an exclusive one, authorising another person to use the film requires consent in the contract, and this contract contains none, which may matter when working with an agency.";
+    if (S.forma === 2) r += " The licence is also non-exclusive, so copyright does not prevent licensing the same film to others, although a film featuring the Café's brand and guests would be hard to use elsewhere.";
+    if (S.autorstwo === 1) r += " The Café undertook to credit the author in the post description, and an advert at a bus stop has no such description.";
+    if (S.autorstwo === 2) r += " Credit depends on technical conditions, so there may be none on a bus-stop screen.";
+    out.push(["The Café shortens one film and gives it to an agency, which shows it in an advert at a bus stop.", r]);
+
+    var m = "The rights owner may claim payment from the Café. Under {@koszty} music licence costs are included in the Contractor's fee, and under {@gwarancja} the Contractor holds the Café harmless, so the Café will claim the amount from the Contractor, with no upper limit.";
+    if (S.zalezne === 0) m += " If the music was changed by the Café or an agency when adapting the film, shifting the cost to the Contractor would be disputable.";
+    if (S.ai === 0) m += " The statement in {@ai} about rights to the whole films adds to the Contractor's burden.";
+    if (S.ai === 3) m += " Under {@ai} the Contractor is also liable for AI-generated elements.";
+    out.push(["The owner of the rights to the music in one film makes a claim against the Café.", m]);
+
+    var n = "The non-compete in {@konkurencja} lasts six months, so this job falls within it. The validity of such an unpaid clause has been assessed differently in case law. Even after six months, {@formaty} does not allow the Contractor to use concepts and formats developed for the Café.";
+    if (S.portfolio === 0) n += " Showing excerpts of the films in a portfolio requires the Café's consent.";
+    if (S.portfolio === 1) n += " They may show the films the Café has published.";
+    if (S.portfolio === 2) n += " They may show the films, as long as they do not disclose confidential information.";
+    if (S.forma === 0) n += " The rights to the films passed to the Café, and under {@wczesniejsze} the Café may argue that this includes the intro used in the films.";
+    if (S.forma === 2) n += " The licence is non-exclusive, so they may license the same films to another café, as long as they do not breach the non-compete in {@konkurencja}.";
+    out.push(["A month after the contract ends, another café in Poznań offers the Contractor a job and wants to see their films.", n]);
+    return out;
+  }
+
+  /* napisy podsumowania */
+  var ST = {
+    pl: {
+      tytul: "Co wynika z tej wersji umowy", bilans: "Bilans Zleceniobiorcy", zMax: function (m) { return "z " + m + " możliwych punktów"; },
+      zaZm: "Za zmiany", zaFl: "Za flagi", zm: "Zmiany", fl: "Flagi", pkt: "pkt",
+      wyjasn: function (m) { return "Punkty pokazują, o ile zmiana albo flaga poprawia położenie Zleceniobiorcy w porównaniu z projektem Kawiarni. Zmiana, która jedną korzyść wymienia na inną, ma 0 punktów, a zmiana, która pogarsza jego położenie, ma punkty ujemne. Flaga daje od 1 do 3 punktów, zależnie od tego, jak poważne są skutki zapisu. Najwyższy możliwy bilans to " + m + " punktów."; },
+      wyslalo: function (n) { return "Wysłało " + n + " osób"; }, mediana: "Mediana grupy", najw: "Najwyższy wynik", przecinek: true,
+      negocjacje: "Rozwiązania do negocjacji", zmieniono: function (a, b) { return "Zmieniono " + a + " z " + b + " propozycji Kawiarni"; },
+      zmienione: "zmienione", propozycja: "propozycja Kawiarni", dlaZ: "Dla Zleceniobiorcy", dlaK: "Dla Kawiarni",
+      razem: "Zapisy, które działają razem", jesli: "Co się stanie, jeśli", oznaczone: "Zapisy stałe oznaczone flagą", brak: "Żaden zapis nie został oznaczony.",
+      notatka: "Notatka: ", inne: "Inne zapisy stałe o poważnych skutkach", ozn: function (a, b) { return "Oznaczone flagą " + a + " z " + b; },
+      tylko: function (f) { return "Flagi są tylko " + f + ", więc wszystkich takich zapisów nie da się oznaczyć."; }, wszystkie: "Wszystkie takie zapisy mają flagę.",
+      sprawdz: "Zapisy stałe do sprawdzenia"
+    },
+    en: {
+      tytul: "What this version of the contract means", bilans: "Contractor's score", zMax: function (m) { return "out of " + m + " possible points"; },
+      zaZm: "For changes", zaFl: "For flags", zm: "Changes", fl: "Flags", pkt: "pts",
+      wyjasn: function (m) { return "Points show how much a change or a flag improves the Contractor's position compared with the Café's draft. A change that trades one advantage for another scores 0 points, and a change that makes their position worse scores negative points. A flag scores 1 to 3 points, depending on how serious the consequences of the term are. The highest possible score is " + m + " points."; },
+      wyslalo: function (n) { return "Sent by " + n + " people"; }, mediana: "Group median", najw: "Highest score", przecinek: false,
+      negocjacje: "Terms under negotiation", zmieniono: function (a, b) { return "Changed " + a + " of the Café's " + b + " proposals"; },
+      zmienione: "changed", propozycja: "Café's proposal", dlaZ: "For the Contractor", dlaK: "For the Café",
+      razem: "Terms that work together", jesli: "What happens if", oznaczone: "Flagged fixed terms", brak: "No term was flagged.",
+      notatka: "Note: ", inne: "Other fixed terms with serious consequences", ozn: function (a, b) { return "Flagged " + a + " of " + b; },
+      tylko: function (f) { return "There are only " + f + " flags, so not all such terms can be flagged."; }, wszystkie: "All such terms are flagged.",
+      sprawdz: "Fixed terms worth checking"
+    }
+  };
+
+  /* ---------- podsumowanie: ctx z umowa.js */
+  function podsumowanie(x) {
+    var EN = x.lang === "en", L = ST[EN ? "en" : "pl"], KK = EN ? K_EN : K;
+    var S = x.S, FL = x.FL, P = x.P, R = x.refs, e = x.esc, W = x.punkty;
+    var h = function (id, i) { return S[id] === i; };
+    var pkt = function (n) { return (n > 0 ? "+" + n : n < 0 ? "\u2212" + Math.abs(n) : "0") + " " + L.pkt; };
+    var cyt = function (id) { return "<q><b>" + e(x.ref(id)) + ".</b> " + e(x.tekst(id)) + "</q>"; };
+    var fn = function (id) { return EN ? F_EN[id].n : F[id].n; }, fc = function (id) { return EN ? F_EN[id].c : F[id].c; };
+    var zm = x.PICK_IDS.filter(function (id) { return S[id] !== P[id].d; }).length;
+    var o = '<h2 class="uk-rh" tabindex="-1">' + e(L.tytul) + "</h2>";
+    if (W) {
+      o += "<h3>" + e(L.bilans) + "</h3>" +
+        '<div class="uk-bilans"><b>' + W.punkty + "</b><span>" + e(L.zMax(W.max)) + "</span></div>" +
+        '<div class="uk-count"><span>' + e(L.zaZm) + " " + pkt(W.punktyZmiany) + "</span><span>" + e(L.zaFl) + " " + pkt(W.punktyFlagi) + "</span><span>" + e(L.zm) + " " + W.zmiany + "/" + x.limitZmian + "</span><span>" + e(L.fl) + " " + W.flagi + "/" + x.limitFlag + "</span></div>" +
+        "<p>" + e(L.wyjasn(W.max)) + "</p>";
+      var g = x.grupa;
+      if (g && g.n) {
+        var med = L.przecinek ? String(g.mediana).replace(".", ",") : String(g.mediana);
+        o += '<div class="uk-count"><span>' + e(L.wyslalo(g.n)) + "</span><span>" + e(L.mediana) + " " + med + "</span><span>" + e(L.najw) + " " + g.max + "</span></div>";
+        if (g.ranking && g.ranking.length) o += '<ol class="uk-rank">' + g.ranking.map(function (r) { return "<li><span>" + e(r.nick) + "</span><b>" + r.punkty + "</b></li>"; }).join("") + "</ol>";
+      }
+    }
+    o += "<h3>" + e(L.negocjacje) + "</h3>" + '<div class="uk-count"><span>' + e(L.zmieniono(zm, x.PICK_IDS.length)) + "</span></div>";
+    x.PICK_IDS.forEach(function (id) {
+      var v = S[id], own = v !== P[id].d, c = KK[id][v];
+      o += '<div class="uk-item"><div class="uk-hd">' + (W && own ? '<i class="' + (PT[id][v] < 0 ? "uk-neg" : "") + '">' + pkt(PT[id][v]) + "</i>" : "") + e(P[id].t) + ' <span class="uk-ref">' + e(x.ref(id)) + "</span>" +
+        '<em class="' + (own ? "uk-zm" : "") + '">' + e(own ? L.zmienione : L.propozycja) + "</em><span>" + e(P[id].o[v]) + "</span></div>" +
+        '<div class="uk-two"><div class="uk-z"><b>' + e(L.dlaZ) + "</b>" + e(R(c.z)) + '</div><div class="uk-k"><b>' + e(L.dlaK) + "</b>" + e(R(c.k)) + "</div></div></div>";
+    });
+    var cs = [];
+    C.forEach(function (c, i) { var ok; try { ok = c[0](S, h); } catch (er) { ok = false; } if (ok) cs.push(EN ? C_EN[i] : [c[1], c[2]]); });
+    if (cs.length) o += "<h3>" + e(L.razem) + "</h3>" + cs.map(function (c) { return '<div class="uk-note"><b>' + e(c[0]) + ".</b> " + e(R(c[1])) + "</div>"; }).join("");
+    o += "<h3>" + e(L.jesli) + "</h3>" + (EN ? scenEN(S) : scen(S)).map(function (s) { return '<div class="uk-scen"><b>' + e(s[0]) + "</b>" + e(R(s[1])) + "</div>"; }).join("");
+    var flagged = x.FIX_IDS.filter(function (id) { return FL[id]; });
+    o += "<h3>" + e(L.oznaczone) + "</h3>";
+    if (!flagged.length) o += "<p>" + e(L.brak) + "</p>";
+    flagged.forEach(function (id) {
+      var f = F[id];
+      o += '<div class="uk-flagc' + (f.r === 0 ? " uk-zero" : "") + '">' + (W ? '<i class="uk-pt">' + pkt(FW[id] || 0) + "</i>" : "") + cyt(id) +
+        (fn(id) ? "<b>" + e(fn(id)) + "</b> " : "") + e(R(fc(id))) + (x.WHY[id] ? '<span class="uk-own">' + e(L.notatka) + e(x.WHY[id]) + "</span>" : "") + "</div>";
+    });
+    var serious = x.FIX_IDS.filter(function (id) { return F[id].r === 2; }), missed = serious.filter(function (id) { return !FL[id]; });
+    o += "<h3>" + e(L.inne) + "</h3>" +
+      '<div class="uk-count"><span>' + e(L.ozn(serious.length - missed.length, serious.length)) + "</span></div>" +
+      "<p>" + e(L.tylko(x.limitFlag)) + "</p>";
+    if (!missed.length) o += "<p>" + e(L.wszystkie) + "</p>";
+    missed.forEach(function (id) { o += '<div class="uk-flagc uk-plain">' + cyt(id) + e(R(fc(id))) + "</div>"; });
+    var mild = x.FIX_IDS.filter(function (id) { return F[id].r === 1 && !FL[id]; });
+    if (mild.length) o += "<h3>" + e(L.sprawdz) + "</h3>" + mild.map(function (id) { return '<div class="uk-flagc uk-mild">' + cyt(id) + e(R(fc(id))) + "</div>"; }).join("");
+    return o;
+  }
+
+  window.UmowaReelsKlucz = { wersja: 2, K: K, F: F, PT: PT, FW: FW, C: C, scen: scen, K_EN: K_EN, F_EN: F_EN, C_EN: C_EN, scenEN: scenEN, podsumowanie: podsumowanie };
+})();
+</script>
+<script>UmowaReels.mount(document.getElementById("cwiczenie"),{tryb:"samodzielny",klucz:"umowa-reels-samodzielna-v2",tytul:true});</script>
+</body>
+</html>
