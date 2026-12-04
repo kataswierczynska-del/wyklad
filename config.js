@@ -10,3 +10,10 @@ window.FIREBASE_CONFIG = {
   appId: "1:881699740251:web:cec2451734f4eb7a143d7e"
 };
 window.HOST_EMAIL = "kataswierczynska@gmail.com";
+/* Administrator danych pokazywany studentom w informacji o danych (RODO). */
+window.ADMIN_DANYCH = {
+  nazwa: "Uniwersytet Ekonomiczny w Poznaniu",
+  adres: "al. Niepodległości 10, 61-875 Poznań",
+  iod: "rodo@ue.poznan.pl",
+  prowadzaca: "kataswierczynska@gmail.com"
+};

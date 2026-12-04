@@ -3,14 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="img-src 'self' data: blob:">
 <title>Wykład na żywo</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="app" aria-live="polite"><p class="boot">Ładowanie…</p></div>
+<div id="app"><p class="boot">Ładowanie…</p></div>
+<div id="sr" class="sr" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="wyklady.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="qrcode.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
