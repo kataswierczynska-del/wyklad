@@ -13,6 +13,6 @@ Pliki leżą w głównym folderze repozytorium, bez podfolderów.
 
 Aktualizacja: GitHub, Add file, Upload files, przeciągnij zmienione pliki, Commit changes. Po dwóch minutach odśwież panel.
 Przed wykładem: w panelu wybierz wykład, kliknij Dalej, przy istniejącej sesji Zacznij od zera (dwa kliknięcia).
-W czasie gry: żółta ramka w panelu pokazuje, co kliknąć teraz. Gry po kolei mają wyniki po każdym pytaniu, ankiety i dopasowania mają wyniki raz, po całej grze.
+W czasie gry: duży zielony przycisk w panelu to następny krok, a oś nad treścią pokazuje fazę. Obok jest licznik, ile telefonów widzi bieżący krok i ile osób odpowiedziało. Gry po kolei mają wyniki po każdym pytaniu, ankiety i dopasowania mają wyniki raz, po całej grze.
 Po wykładzie: Zakończ (dwa kliknięcia) zapisuje podsumowanie z wynikami zbiorczymi i usuwa uczestników, odpowiedzi i pytania z sali. Studenci widzą podsumowanie w Mój profil, Moje ćwiczenia. Swoje odpowiedzi mają zapisane tylko na swoim telefonie.
 Koniec semestru: w panelu przycisk Usuń profile studentów.

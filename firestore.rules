@@ -95,6 +95,15 @@ service cloud.firestore {
           && request.resource.data.nick == get(/databases/$(database)/documents/sessions/$(sid)/players/$(request.auth.uid)).data.nick;
       }
 
+      // potwierdzenie kroku: telefon zapisuje, który krok sesji wyświetlił (wskaźnik synchronizacji w panelu)
+      match /acks/{uid} {
+        allow read, delete: if isHost();
+        allow create, update: if signedIn() && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['step', 'at'])
+          && request.resource.data.step is string && request.resource.data.step.size() <= 60
+          && request.resource.data.at == request.time;
+      }
+
       // odpowiedzi: tylko własne, tylko na otwarte pytanie, tylko dozwolone numery odpowiedzi
       match /answers/{aid} {
         allow read: if isHost() || (signedIn() && resource.data.uid == request.auth.uid);

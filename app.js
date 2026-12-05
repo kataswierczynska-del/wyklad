@@ -80,7 +80,9 @@
         all[a.qid + "_" + uid] = { qid: a.qid, blk: a.blk, choice: a.choice, uid: uid, at: Date.now() };
         put("nz:a:" + code, all); return Promise.resolve();
       },
-      resetSession: function (code) { ["nz:p:", "nz:a:", "nz:q:"].forEach(function (k) { put(k + code, {}); }); return Promise.resolve(); },
+      resetSession: function (code) { ["nz:p:", "nz:a:", "nz:q:", "nz:ack:"].forEach(function (k) { put(k + code, {}); }); return Promise.resolve(); },
+      ack: function (code, step) { var all = store.get("nz:ack:" + code) || {}; all[uid] = { step: step, at: Date.now() }; put("nz:ack:" + code, all); return Promise.resolve(); },
+      watchAcks: function (code, cb) { return sub("nz:ack:" + code, function (v) { cb(v || {}); }); },
       saveArchive: function (id, data) { store.set("nz:arch:" + id, data); return Promise.resolve(); },
       getArchive: function (id) { return Promise.resolve(store.get("nz:arch:" + id)); },
       ask: function (code, q) {
@@ -163,10 +165,12 @@
             var uid = auth.currentUser.uid;
             return F.setDoc(F.doc(db, "sessions", code, "answers", a.qid + "_" + uid), { qid: a.qid, blk: a.blk, choice: a.choice, uid: uid, at: F.serverTimestamp() });
           },
+          ack: function (code, step) { var uid = auth.currentUser.uid; return F.setDoc(F.doc(db, "sessions", code, "acks", uid), { step: step, at: F.serverTimestamp() }); },
+          watchAcks: function (code, cb) { return F.onSnapshot(F.collection(db, "sessions", code, "acks"), function (qs) { var o = {}; qs.forEach(function (d) { o[d.id] = d.data(); }); cb(o); }, function (e) { console.error(e); }); },
           saveArchive: function (id, data) { data.savedAt = F.serverTimestamp(); return F.setDoc(F.doc(db, "archives", id), data); },
           getArchive: function (id) { return F.getDoc(F.doc(db, "archives", id)).then(function (d) { return d.exists() ? d.data() : null; }); },
           resetSession: function (code) {
-            return Promise.all(["players", "answers", "questions"].map(function (c) {
+            return Promise.all(["players", "answers", "questions", "acks"].map(function (c) {
               return F.getDocs(F.collection(db, "sessions", code, c)).then(function (qs) {
                 var refs = []; qs.forEach(function (d) { refs.push(d.ref); });
                 var jobs = [];
@@ -205,13 +209,37 @@
 
   /* ---------- wspólne kawałki widoku ---------- */
   function isCorrect(q, i) { return !!(q.reveal && q.correct && q.correct.indexOf(i) >= 0); }
+  function barKey(q, mine, reveal) {
+    var has = mine && mine.length, rv = reveal && q.reveal && q.correct;
+    var k = rv && has ? "keyBoth" : rv ? "keyOkOnly" : has ? "keyMeOnly" : "";
+    return k ? '<p class="bkey">' + t(k) + "</p>" : "";
+  }
   function barsHtml(q, counts, n, myChoice, reveal) {
     var rows = tx(q, "options").map(function (o, i) {
       var c = counts && counts[i] ? counts[i] : 0, pct = n ? Math.round(100 * c / n) : 0;
       var cls = "bar" + (myChoice && myChoice.indexOf(i) >= 0 ? " me" : "") + (reveal && isCorrect(q, i) ? " ok" : "");
-      return '<div class="' + cls + '"><span class="lab">' + (tx(q, "options").length > 2 ? LET[i] + ". " : "") + esc(o) + '</span><span class="val">' + pct + " % · " + c + '</span><span class="track"><i style="width:' + pct + '%"></i></span></div>';
+      return '<div class="' + cls + '"><span class="lab">' + (reveal && isCorrect(q, i) ? '<span class="okm" aria-hidden="true">✓ </span>' : "") + (tx(q, "options").length > 2 ? LET[i] + ". " : "") + esc(o) + (myChoice && myChoice.indexOf(i) >= 0 ? '<span class="sr"> ' + t("keyMe") + "</span>" : "") + (reveal && isCorrect(q, i) ? '<span class="sr"> ' + t("keyOk") + "</span>" : "") + '</span><span class="val">' + pct + " % · " + c + '</span><span class="track"><i style="width:' + pct + '%"></i></span></div>';
     }).join("");
     return '<div class="bars">' + rows + "</div>";
+  }
+
+  /* ---------- znaczki liter i wiersze wyników (wspólne dla telefonu i panelu) ---------- */
+  var CHK = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>';
+  function lbadge(i, kind, big) {
+    // kind: ok (poprawna), me (Twój wybór), okme (Twój wybór i poprawna), n (pozostałe)
+    return '<span class="lb ' + kind + (big ? " big" : "") + '" aria-hidden="true">' + LET[i] + (kind === "ok" || kind === "okme" ? '<span class="lbc">' + CHK + "</span>" : "") + "</span>";
+  }
+  function same(a, b) { return !!(a && b && a.length === b.length && a.every(function (i) { return b.indexOf(i) >= 0; })); }
+  function optRows(q, counts, n, mine, reveal) {
+    var opts = tx(q, "options");
+    return '<ul class="orows">' + opts.map(function (o, i) {
+      var c = counts && counts[i] ? counts[i] : 0, p = n ? Math.round(100 * c / n) : 0;
+      var ok = reveal && isCorrect(q, i), me = mine && mine.indexOf(i) >= 0;
+      var kind = ok && me ? "okme" : ok ? "ok" : me ? "me" : "n";
+      return '<li class="orow ' + kind + '">' + lbadge(i, kind) + '<span class="ot">' + esc(o) +
+        (me ? '<span class="sr"> ' + t("keyMe") + "</span>" : "") + (ok ? '<span class="sr"> ' + t("keyOk") + "</span>" : "") + "</span>" +
+        '<span class="op">' + p + ' %<small> · ' + c + '</small></span><span class="ob"><i style="width:' + p + '%"></i></span></li>';
+    }).join("") + "</ul>";
   }
   function countAnswers(q, list, players) {
     var counts = tx(q, "options").map(function () { return 0; }), n = 0, seen = {};
@@ -283,6 +311,13 @@
       tooMany: "Za dużo osób loguje się naraz z tej samej sieci. Odczekaj minutę i odśwież stronę albo przełącz telefon na dane komórkowe.",
       connErr: "Nie udało się połączyć z bazą. Sprawdź internet i odśwież stronę.", connLost: "Połączenie z bazą zostało przerwane.",
       failTitle: "Coś poszło nie tak", reload: "Odśwież stronę", errEy: "Błąd", lang: "Język",
+      phLobby: "POCZEKALNIA", phStart: "START", phOpen: "GŁOSOWANIE", phClosed: "ZAMKNIĘTE", phResults: "WYNIKI", phPause: "PAUZA", phEnd: "KONIEC", gameN: "GRA {0}",
+      liveCount: "{0} z {1} osób odpowiedziało", nAnswers: "Odpowiedzi {0}", myProgress: "Twoje odpowiedzi {0} z {1}", yourResult: "TWÓJ WYNIK",
+      sameShare: "Tak samo jak Ty odpowiedziało {0} % grupy.", groupHow: "JAK ODPOWIEDZIAŁA GRUPA · {0}", showSplit: "Pokaż podział na grupy", hideSplit: "Ukryj podział na grupy",
+      askShort: "Zapytaj", pickFirst: "Wybierz odpowiedź", stSaved: "Zapisane", matchedSol: "zgodne z rozwiązaniem", yourAnsCount: "Twoje odpowiedzi",
+      tapForAll: "Dotknij pytania, żeby zobaczyć odpowiedzi całej grupy.", sameShort: "{0} % tak samo", qWord1: "pytanie", qWord2: "pytania", qWord5: "pytań", aWord1: "odpowiedź", aWord2: "odpowiedzi", aWord5: "odpowiedzi",
+      waitOthers: "Czekamy na pozostałe osoby.",
+      yourAnsL: "Twoja odpowiedź", correctAnsL: "Poprawna odpowiedź", sameAns: "Twoja odpowiedź to poprawna odpowiedź.", keyOk: "poprawna odpowiedź", keyMe: "Twój wybór", keyOther: "pozostałe", keyBoth: "Różowe tło to Twój wybór, a znak ✓ to poprawna odpowiedź.", keyOkOnly: "Znak ✓ to poprawna odpowiedź.", keyMeOnly: "Różowe tło to Twój wybór.",
       matchHow: "Kliknij wydarzenie, a potem państwo u góry ekranu. Para dostaje kolor państwa. Pary możesz zmieniać, dopóki nie klikniesz Gotowe.", matchPick: "Bez pary", matchNow: "Wybierz państwo u góry", matchFor: "Wydarzenie {0}. Wybierz państwo.",
       matchDup: "Jedno państwo jest przypisane do dwóch wydarzeń. Każde wydarzenie pasuje do innego państwa.",
       histTitle: "Moje ćwiczenia", histNote: "Twoje odpowiedzi i pytania są zapisane tylko na tym telefonie. Wyniki całej grupy pojawiają się po zakończeniu wykładu.",
@@ -348,6 +383,13 @@
       tooMany: "Too many people are signing in from the same network. Wait a minute and refresh the page or switch your phone to mobile data.",
       connErr: "Could not connect to the database. Check your connection and refresh the page.", connLost: "The connection to the database was lost.",
       failTitle: "Something went wrong", reload: "Refresh the page", errEy: "Error", lang: "Language",
+      phLobby: "WAITING ROOM", phStart: "START", phOpen: "VOTING", phClosed: "CLOSED", phResults: "RESULTS", phPause: "PAUSE", phEnd: "END", gameN: "GAME {0}",
+      liveCount: "{0} of {1} people have answered", nAnswers: "{0} answers", myProgress: "Your answers {0} of {1}", yourResult: "YOUR RESULT",
+      sameShare: "{0} % of the group answered the same as you.", groupHow: "HOW THE GROUP ANSWERED · {0}", showSplit: "Show the group split", hideSplit: "Hide the group split",
+      askShort: "Ask", pickFirst: "Choose an answer", stSaved: "Saved", matchedSol: "match the solution", yourAnsCount: "your answers",
+      tapForAll: "Tap a question to see how the whole group answered.", sameShort: "{0} % the same", qWord1: "question", qWord2: "questions", qWord5: "questions", aWord1: "answer", aWord2: "answers", aWord5: "answers",
+      waitOthers: "We are waiting for the others.",
+      yourAnsL: "Your answer", correctAnsL: "Correct answer", sameAns: "Your answer is the correct answer.", keyOk: "correct answer", keyMe: "your choice", keyOther: "other answers", keyBoth: "The pink background is your choice, and ✓ marks the correct answer.", keyOkOnly: "✓ marks the correct answer.", keyMeOnly: "The pink background is your choice.",
       matchHow: "Tap an event, then a country at the top of the screen. The pair takes the colour of the country. You can change the pairs until you tap Done.", matchPick: "No pair yet", matchNow: "Choose a country at the top", matchFor: "Event {0}. Choose a country.",
       matchDup: "One country is matched with two events. Each event belongs to a different country.",
       histTitle: "My exercises", histNote: "Your answers and questions are saved only on this phone. Results of the whole group appear after the lecture ends.",
@@ -387,12 +429,12 @@
   function avName(a) { var i = AVATARS.indexOf(a); return i >= 0 ? (UL === "en" ? "Avatar " : "Awatar ") + (i + 1) + ", " + (UL === "en" ? AV_NAMES_EN : AV_NAMES)[i] : "Avatar"; }
   var GUIDE = window.PRZEWODNIK || {};
   GUIDE.poses = Object.assign({ stoi: "pose-stoi.webp", ok: "pose-ok.webp", niewiem: "pose-niewiem.webp", wskazuje: "pose-wskazuje.webp", siedzi: "pose-siedzi.webp" }, GUIDE.poses || {});
-  var POSE = { reveal: "siedzi", lobby: "siedzi", intro: "wskazuje", ready: "wskazuje", pause: "siedzi", closed: "niewiem", results: "siedzi", saved: "ok", end: "ok" };
+  var POSE = { reveal: "siedzi", lobby: "stoi", intro: "wskazuje", ready: "wskazuje", pause: "siedzi", closed: "niewiem", results: "siedzi", saved: "ok", end: "ok" };
   GUIDE.lines = Object.assign({
     lobby: "Jesteś w sesji. Zaraz otworzę pierwszą grę.",
     intro: "Nowa gra. Pytanie pojawi się za chwilę.",
     closed: "Głosowanie zamknięte. Zaraz pokażę, co myśli cała grupa.",
-    ready: "Patrzymy na prezentację. Pytanie pojawi się tutaj, kiedy otworzę głosowanie.",
+    ready: "Zaczynamy grę. Patrz na telefon, za chwilę pojawią się tu pytania.",
     pause: "Wracamy do prezentacji. Kolejne pytanie pojawi się tutaj.",
     saved: "Dziękuję, zapisane. Wyniki całej grupy pokażę za chwilę.",
     results: "Tak odpowiedziała cała grupa.",
@@ -403,7 +445,7 @@
     lobby: "You are in the session. I will open the first game in a moment.",
     intro: "A new game. The question will appear in a moment.",
     closed: "Voting is closed. In a moment I will show what the whole group thinks.",
-    ready: "We are looking at the presentation. The question will appear here when I open the voting.",
+    ready: "The game is starting. Keep an eye on your phone, the questions will appear here in a moment.",
     pause: "Back to the presentation. The next question will appear here.",
     saved: "Thank you, saved. I will show the results of the whole group in a moment.",
     results: "This is how the whole group answered.",
@@ -538,13 +580,15 @@
     function bindLang(again) { $app.querySelectorAll("[data-lang]").forEach(function (b) { b.onclick = function () { setLang(b.getAttribute("data-lang")); again(); }; }); }
     if (langChosen) setLang(langChosen);
     var doneKey = function () { return "nz:done:" + code + ":" + S.run + ":" + be.uid(); };
-    function isDone(k) { return !!(S.done && S.done[k]); }
+    function isDone(k) { var v = S.done && S.done[k]; return !!v && v === ((S.sess && S.sess.openSeq) || 1); }
     function say(t) { var r = document.getElementById("sr"); if (r) { r.textContent = ""; setTimeout(function () { r.textContent = t; }, 50); } }
-    function markDone(k) { S.done = S.done || {}; S.done[k] = 1; store.set(doneKey(), S.done); render(); window.scrollTo(0, 0); }
+    function markDone(k) { S.done = S.done || {}; S.done[k] = (S.sess && S.sess.openSeq) || 1; store.set(doneKey(), S.done); render(); window.scrollTo(0, 0); }
     var myKey = function () { return "nz:my:" + code + ":" + S.run + ":" + be.uid(); };
     var joinedKey = function () { return "nz:joined:" + code + ":" + S.run + ":" + (S.me ? S.me.pid : ""); };
     function guide(t, big) {
-      var L = (UL === "en" ? GUIDE.linesEn : GUIDE.lines) || {}, img = GUIDE.poses[POSE[t] || "siedzi"] || GUIDE.poses.siedzi;
+      var L = (UL === "en" ? GUIDE.linesEn : GUIDE.lines) || {}, pk = POSE[t] || "siedzi";
+      if ((t === "results" || t === "reveal") && S.sess && S.sess.cur % 2 === 0) pk = "stoi";
+      var img = GUIDE.poses[pk] || GUIDE.poses.siedzi;
       return '<div class="guide' + (big ? " big" : "") + '"><p>' + esc(L[t] || t) + '</p><img src="' + esc(img) + '" alt=""></div>';
     }
     function holder(t, title, text) {
@@ -735,28 +779,85 @@
           (pair ? "" : '<span class="k">' + (q.multi ? (on ? "✓" : "") : LET[i]) + "</span>") + "<span>" + esc(o) + "</span></button>";
       }).join("");
       html = pair ? '<div class="pair" role="group">' + html + "</div>" : '<div role="group">' + html + "</div>";
-      if (enabled) { var st = S.st[q.id]; html += '<p class="qst ' + (st || "") + '">' + (st === "sending" ? t("sending") : st === "ok" ? t("saved") : st === "err" ? t("notSaved") : "") + "</p>"; }
+      if (enabled) { var st = S.st[q.id]; html += '<p class="qst ' + (st || "") + '" aria-live="polite">' + (st === "sending" ? '<span class="spin" aria-hidden="true"></span>' + t("sending") : st === "ok" ? '<span class="okc" aria-hidden="true">' + CHK + "</span>" + t("stSaved") : st === "err" ? t("notSaved") : "") + "</p>"; }
       else { var m = S.my[q.id]; html += '<p class="small muted">' + (m && m.length ? t("yourAns") + m.map(function (i) { return (tx(q, "options").length > 2 ? LET[i] + ". " : "") + tx(q, "options")[i]; }).join(", ").replace(/[.]$/, "") + "." : t("noAns")) + "</p>"; }
 
       return html;
     }
-    function resultBlock(q) {
-      var r = S.sess.res && S.sess.res[q.id], mine = S.my[q.id];
-      if (!r) return '<p class="muted">' + t("resSoon") + "</p>";
-      var lab = function (arr) { return arr.map(function (i) { return (tx(q, "options").length > 2 ? LET[i] + ". " : "") + tx(q, "options")[i]; }).join(", "); };
-      var fb = q.reveal && q.correct ? '<p class="fb">' + (mine && mine.length ? t("yourAns") + esc(dot(lab(mine))) + " " : "") + t("correctAns") + esc(dot(lab(q.correct))) + "</p>" : "";
-      return '<p class="small muted">' + t("groupRes", r.n) + (mine ? "" : " " + t("noAns")) + "</p>" + fb + barsHtml(q, r.c, r.n, mine, true) +
-        (q.reveal && tx(q, "explain") ? '<div class="note answer"><b>' + t("solution") + "</b> " + esc(tx(q, "explain")) + "</div>" : "") + studentSplit(q, r);
+    function plural(n, k) { var m = n % 10, h = n % 100; return n === 1 ? t(k + "1") : (UL === "pl" && m >= 2 && m <= 4 && (h < 12 || h > 14)) || (UL === "en" && n !== 1) ? t(k + "2") : t(k + "5"); }
+    function gameNo(b) { return S.lec.blocks.indexOf(b) + 1; }
+    function phWord(ph) { return t({ lobby: "phLobby", intro: "phStart", ready: "phStart", open: "phOpen", closed: "phClosed", results: "phResults", pause: "phPause", end: "phEnd" }[ph] || "phLobby"); }
+    function strip(b, right) {
+      return '<div class="gstrip"><div class="gsrow"><span class="gse">' + esc(t("gameN", gameNo(b)) + " · " + phWord(S.sess.phase)) + "</span>" + (right ? '<span class="gsr">' + right + "</span>" : "") + "</div>" +
+        '<p class="gst">' + esc(tx(b, "title")) + "</p></div>";
     }
-
-    function studentSplit(q, r) {
+    function gmini(k) {
+      var L = (UL === "en" ? GUIDE.linesEn : GUIDE.lines) || {}, img = GUIDE.poses[POSE[k] || "siedzi"] || GUIDE.poses.siedzi;
+      return '<div class="gmini"><img src="' + esc(img) + '" alt=""><p>' + esc(L[k] || "") + "</p></div>";
+    }
+    function liveRight(key) {
+      var lv = S.sess.live;
+      return lv && lv.k === key && lv.N ? esc(t("liveCount", lv.n, lv.N)) : "";
+    }
+    function heroMine(q, r, mine) {
+      var rv = q.reveal && q.correct, has = mine && mine.length, html = '<section class="hcard" aria-label="' + esc(t("yourResult")) + '"><span class="hce">' + t("yourResult") + "</span>";
+      var cell = function (arr, kind, label) { return '<div class="hcc"><span class="hcl">' + arr.map(function (i) { return lbadge(i, kind, arr.length < 3); }).join("") + "</span>" + (label ? "<span>" + label + "</span>" : "") + "</div>"; };
+      if (rv && has && same(mine, q.correct)) html += '<div class="hcg one">' + cell(mine, "okme", "") + '</div><p class="hcm">' + t("sameAns") + "</p>";
+      else {
+        html += '<div class="hcg' + (has && rv ? "" : " one") + '">';
+        if (has) html += cell(mine, "me", t("yourAnsL"));
+        if (rv) html += cell(q.correct, "ok", t("correctAnsL"));
+        html += "</div>";
+        if (!has) html += '<p class="hcm">' + t("noAns") + "</p>";
+        else if (has && !rv) html += '<p class="hcm sr">' + esc(mine.map(function (i) { return LET[i] + ". " + tx(q, "options")[i]; }).join(", ")) + "</p>";
+      }
+      if (has && r && r.n && mine.length === 1 && r.c) html += '<p class="hcs">' + t("sameShare", Math.round(100 * (r.c[mine[0]] || 0) / r.n)) + "</p>";
+      return html + "</section>";
+    }
+    function splitBlock(q, r) {
       var dim = profOf(S.lec).filter(function (d) { return d.id === S.sess.split; })[0];
-      if (!dim || (q.noSplit && q.noSplit.indexOf(dim.id) >= 0)) return "";
-      return '<p class="eyebrow" style="margin-top:18px">' + t("splitBy") + esc(tx(dim, "label") || tx(dim, "text")) + "</p>" + splitHtml(q, r, dim);
+      if (!dim || !S.showSplit || (q.noSplit && q.noSplit.indexOf(dim.id) >= 0)) return "";
+      return '<section class="splitsec"><p class="eyebrow">' + t("splitBy") + esc(tx(dim, "label") || tx(dim, "text")) + "</p>" + splitHtml(q, r, dim) + "</section>";
+    }
+    function canSplit(qs) {
+      var dim = profOf(S.lec).filter(function (d) { return d.id === S.sess.split; })[0];
+      return !!dim && qs.some(function (q) { return S.sess.res && S.sess.res[q.id] && !(q.noSplit && q.noSplit.indexOf(dim.id) >= 0); });
+    }
+    function qText(q, b) {
+      return (tx(q, "sub") ? '<p class="qsub">' + esc(tx(q, "sub")) + "</p>" : "") + '<p class="txt qbig">' + esc(tx(q, "text")) + "</p>" +
+        (tx(q, "image") ? '<img class="qimg" src="' + esc(tx(q, "image")) + '" alt="' + esc(tx(q, "alt") || t("illus")) + '">' : "");
+    }
+    function singleResults(q) {
+      var r = S.sess.res && S.sess.res[q.id], mine = S.my[q.id];
+      if (!r) return gmini("results") + '<p class="muted">' + t("resSoon") + "</p>";
+      return heroMine(q, r, mine) +
+        '<section class="gsec"><span class="ge">' + t("groupHow", r.n + " " + osob(r.n)) + "</span>" + qText(q) + optRows(q, r.c, r.n, mine, true) + "</section>" +
+        (q.reveal && tx(q, "explain") ? '<p class="solu"><b>' + t("solution") + "</b> " + esc(tx(q, "explain")) + "</p>" : "") + splitBlock(q, r);
+    }
+    function qCard(q, i, r, mine, open) {
+      var rv = q.reveal && q.correct, has = mine && mine.length;
+      var badges = (has ? '<span class="qcb"><span class="qcl">' + (UL === "en" ? "You" : "Ty") + "</span>" + mine.map(function (k) { return lbadge(k, rv && same(mine, q.correct) ? "okme" : "me"); }).join("") + "</span>" : '<span class="qcb muted small">' + t("noAns") + "</span>") +
+        (rv && !(has && same(mine, q.correct)) ? '<span class="qcb"><span class="qcl">✓</span>' + q.correct.map(function (k) { return lbadge(k, "ok"); }).join("") + "</span>" : "") +
+        (r && has && mine.length === 1 && r.n ? '<span class="qcs">' + t("sameShort", Math.round(100 * (r.c[mine[0]] || 0) / r.n)) + "</span>" : "");
+      return '<div class="qc' + (open ? " open" : "") + '"><button class="qch" data-qc="' + esc(q.id) + '" aria-expanded="' + !!open + '"><span class="qcn">' + (i + 1) + '</span><span class="qct">' +
+        (tx(q, "sub") ? "<b>" + esc(tx(q, "sub")) + "</b> " : "") + esc(tx(q, "text")) + '</span></button><div class="qcr">' + badges + "</div>" +
+        (open && r ? optRows(q, r.c, r.n, mine, true) + (q.reveal && tx(q, "explain") ? '<p class="solu"><b>' + t("solution") + "</b> " + esc(tx(q, "explain")) + "</p>" : "") + splitBlock(q, r) : "") + "</div>";
+    }
+    function sumCard(qs, my) {
+      var rv = qs.some(function (q) { return q.reveal && q.correct; });
+      var answered = qs.filter(function (q) { return my[q.id] && my[q.id].length; }).length;
+      var big = rv ? qs.filter(function (q) { return same(my[q.id], q.correct); }).length : answered;
+      return '<section class="hcard"><span class="hce">' + t("yourResult") + '</span><p class="hcbig">' + big + "<small>" + t("of") + qs.length + "</small></p><p class=\"hcs\">" + (rv ? t("matchedSol") : t("yourAnsCount")) + "</p></section>";
+    }
+    function groupResults(b) {
+      var qs = b.questions, res = S.sess.res || {};
+      if (!qs.some(function (q) { return res[q.id]; })) return gmini("results") + '<p class="muted">' + t("resSoon") + "</p>";
+      S.qcOpen = S.qcOpen || {};
+      return sumCard(qs, S.my) + '<p class="small muted">' + t("tapForAll") + "</p>" + qs.map(function (q, i) { return qCard(q, i, res[q.id], S.my[q.id], S.qcOpen[q.id]); }).join("");
     }
 
     function live() {
-      var s = S.sess;
+      var s = S.sess; S.bar = "";
       if (!s) return noSession();
       var it = S.items[s.cur];
       if (s.phase === "end") return endView();
@@ -764,33 +865,38 @@
         '<div class="body">' + guide("lobby", true) + '<p class="muted small center">' + t("keepOpen") + "</p></div>";
       if (s.phase === "pause") return '<div class="body">' + holder("pause", tx(S.lec, "title")) + "</div>";
       var b = it.block;
-      if (it.type === "intro") return '<div class="body">' + holder("intro", tx(b, "title"), tx(b, "intro")) + "</div>";
+      if (it.type === "intro") return strip(b) + '<div class="body">' + holder("intro", "", tx(b, "intro")) + "</div>";
+      if (s.phase === "ready") return strip(b) + '<div class="body">' + holder("ready", "", b.mode === "dopasuj" ? tx(b, "lead") : tx(b, "lead")) + "</div>";
       if (it.type === "group") {
         var qs = b.questions, done = qs.filter(function (q) { return S.my[q.id]; }).length;
-        var top = hero(b.image, tx(S.lec, "title"), tx(b, "title"), false);
-        if (s.phase === "ready") return '<div class="body">' + holder("ready", tx(b, "title"), b.mode === "dopasuj" ? tx(b, "lead") : "") + "</div>";
-        if (s.phase === "open" && isDone(b.id)) return top + '<div class="body">' + guide("saved", true) + '<p class="center">' + t("yourAnswersN") + "<b>" + done + t("of") + qs.length + "</b>.</p></div>";
-        if (s.phase === "open" && b.mode === "dopasuj") return top + matchView(b, qs, done);
-        if (s.phase === "open") return top + '<div class="sticky"><p class="small"><b>' + done + t("of") + qs.length + "</b> " + t("answersWord") + '</p><div class="progress"><i style="width:' + Math.round(100 * done / qs.length) + '%"></i></div></div><div class="body"><p class="lead2">' + esc(tx(b, "lead") || "") + "</p>" +
-          qs.map(function (q, i) { return '<div class="q"><p class="num">' + (i + 1) + t("of") + qs.length + '</p><p class="txt">' + esc(tx(q, "text")) + "</p>" + optionBtns(q, true) + "</div>"; }).join("") +
-          '<p class="muted small">' + t("eachSaves") + "</p>" + doneBtn(b.id, qs.length - done) + "</div>";
-        if (s.phase === "closed") return top + '<div class="body">' + guide("closed") + "<h2>" + t("surveyClosed") + "</h2><p>" + t("yourAnswersN") + "<b>" + done + t("of") + qs.length + "</b>.</p></div>";
-        return hero(b.image, t("groupResults"), tx(b, "title"), false) + '<div class="body">' + guide(b.reveal ? "reveal" : "results") + qs.map(function (q, i) { return '<div class="q"><p class="num">' + (i + 1) + "</p>" + (tx(q, "sub") ? '<p class="qsub">' + esc(tx(q, "sub")) + "</p>" : "") + '<p class="txt">' + esc(tx(q, "text")) + "</p>" + resultBlock(q) + "</div>"; }).join("") + "</div>";
+        if (s.phase === "open" && isDone(b.id)) return strip(b, liveRight(b.id)) + '<div class="body">' + guide("saved", true) + '<p class="center">' + t("myProgress", done, qs.length) + '</p><p class="center muted small">' + t("waitOthers") + "</p></div>";
+        if (s.phase === "open") {
+          S.bar = doneBtn(b.id, qs.length - done);
+          var prog = '<div class="gprog" aria-hidden="true"><i style="width:' + Math.round(100 * done / qs.length) + '%"></i></div>';
+          if (b.mode === "dopasuj") return strip(b, esc(t("myProgress", done, qs.length))) + prog + matchView(b, qs, done);
+          return strip(b, esc(t("myProgress", done, qs.length))) + prog + '<div class="body">' + (tx(b, "lead") ? '<p class="lead2">' + esc(tx(b, "lead")) + "</p>" : "") +
+            qs.map(function (q, i) { return '<div class="q"><p class="num">' + (i + 1) + t("of") + qs.length + "</p>" + (tx(q, "sub") ? '<p class="qsub">' + esc(tx(q, "sub")) + "</p>" : "") + '<p class="txt">' + esc(tx(q, "text")) + "</p>" + optionBtns(q, true) + "</div>"; }).join("") +
+            (S.msg ? '<div class="note mag">' + esc(S.msg) + "</div>" : "") + '<p class="muted small">' + t("eachSaves") + "</p>" + (liveRight(b.id) ? '<p class="livec">' + liveRight(b.id) + "</p>" : "") + "</div>";
+        }
+        if (s.phase === "closed") return strip(b) + '<div class="body">' + guide("closed", true) + '<p class="center">' + t("myProgress", done, qs.length) + "</p></div>";
+        if (canSplit(qs)) S.bar = splitBtn();
+        var nres = 0; qs.forEach(function (q) { var r = s.res && s.res[q.id]; if (r && r.n > nres) nres = r.n; });
+        return strip(b, nres ? esc(t("nAnswers", nres)) : "") + '<div class="body">' + groupResults(b) + "</div>";
       }
-      var q = it.q, head = hero(b.image, t("game"), tx(b, "title"), false);
-      var qtext = (tx(b, "lead") ? '<p class="lead2">' + esc(tx(b, "lead")) + "</p>" : "") + (tx(q, "sub") ? '<p class="qsub">' + esc(tx(q, "sub")) + "</p>" : "") +
-        '<p class="txt qbig">' + esc(tx(q, "text")) + "</p>" + (tx(q, "image") ? '<img class="qimg" src="' + esc(tx(q, "image")) + '" alt="' + esc(tx(q, "alt") || t("illus")) + '">' : "");
-      if (s.phase === "ready") return '<div class="body">' + holder("ready", tx(q, "sub") || tx(b, "title")) + "</div>";
-      if (s.phase === "open" && isDone(q.id)) return head + '<div class="body">' + guide("saved", true) + "</div>";
+      var q = it.q;
+      if (s.phase === "open" && isDone(q.id)) return strip(b, liveRight(q.id)) + '<div class="body">' + guide("saved", true) + '<p class="center muted small">' + t("waitOthers") + "</p></div>";
       if (s.phase === "open") {
         var has = (S.my[q.id] || []).length;
-        return head + '<div class="body">' + qtext + (q.multi ? '<p class="small muted">' + t("multiNote") + "</p>" : "") + optionBtns(q, true) +
-          (S.msg ? '<div class="note mag">' + esc(S.msg) + "</div>" : "") +
-          (has ? doneBtn(q.id, 0) : '<p class="small muted">' + t("pickThenDone") + "</p>") + "</div>";
+        S.bar = has ? doneBtn(q.id, 0) : '<button class="btn off" disabled>' + t("pickFirst") + "</button>";
+        return strip(b, liveRight(q.id)) + '<div class="body">' + (tx(b, "lead") ? '<p class="lead2">' + esc(tx(b, "lead")) + "</p>" : "") + qText(q) + (q.multi ? '<p class="small muted">' + t("multiNote") + "</p>" : "") + optionBtns(q, true) +
+          (S.msg ? '<div class="note mag">' + esc(S.msg) + "</div>" : "") + "</div>";
       }
-      if (s.phase === "closed") return head + '<div class="body">' + guide("closed") + qtext + optionBtns(q, false) + "</div>";
-      return hero(b.image, t("groupResults"), tx(b, "title"), false) + '<div class="body">' + guide(q.reveal ? "reveal" : "results") + qtext + resultBlock(q) + "</div>";
+      if (s.phase === "closed") return strip(b) + '<div class="body">' + gmini("closed") + qText(q) + optionBtns(q, false) + "</div>";
+      if (canSplit([q])) S.bar = splitBtn();
+      var rq = s.res && s.res[q.id];
+      return strip(b, rq ? esc(t("nAnswers", rq.n)) : "") + '<div class="body">' + singleResults(q) + "</div>";
     }
+    function splitBtn() { return '<button class="btn ghost2" id="splitbtn" aria-expanded="' + !!S.showSplit + '">' + (S.showSplit ? t("hideSplit") : t("showSplit")) + "</button>"; }
     var MCOL = [["#1b64be", "#fff"], ["#f47230", "#141414"], ["#6a4ce2", "#fff"], ["#f2a600", "#141414"], ["#ee7fac", "#141414"], ["#b8860b", "#141414"]];
     function mStyle(i) { var c = MCOL[i % MCOL.length]; return "--c:" + c[0] + ";--ct:" + c[1]; }
     function matchView(b, qs, done) {
@@ -815,7 +921,7 @@
         '<div class="body"><p class="lead2">' + esc(tx(b, "lead") || "") + '</p><p class="small muted">' + t("matchHow") + "</p>" + evs +
         (dup ? '<div class="note yel">' + t("matchDup") + "</div>" : "") +
         (S.msg ? '<div class="note mag">' + esc(S.msg) + "</div>" : "") +
-        '<p class="muted small">' + t("eachSaves") + "</p>" + doneBtn(b.id, qs.length - done) + "</div>";
+        '<p class="muted small">' + t("eachSaves") + "</p>" + (liveRight(b.id) ? '<p class="livec">' + liveRight(b.id) + "</p>" : "") + "</div>";
     }
     function matchPick(i) {
       var it = S.items[S.sess.cur], qs = it.block.questions, q = qs.filter(function (x) { return x.id === S.mSel; })[0];
@@ -845,51 +951,55 @@
     function fmtDate(ms) { try { return new Date(ms).toLocaleDateString(UL === "en" ? "en-GB" : "pl-PL", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return ""; } }
     function openHist(key) {
       var old = document.getElementById("sheet"); if (old) old.remove();
-      var d = document.createElement("div"); d.id = "sheet"; d.className = "sheetbg";
-      var delArm = false;
+      var d = document.createElement("div"); d.id = "sheet"; d.className = "sheetbg full";
+      var delArm = false, arch = {};
       var close = function () { d.remove(); };
+      var blocksOf = function (e) {
+        var L = window.WYKLADY[e.lec]; if (!L) return [];
+        return L.blocks.filter(function (b) { return b.questions.some(function (q) { return e.my && e.my[q.id] && e.my[q.id].length; }); });
+      };
       var list = function () {
         var h = histAll(), keys = Object.keys(h).sort(function (a, b) { return h[b].at - h[a].at; });
-        d.innerHTML = '<div class="sheet long" role="dialog" aria-modal="true" aria-labelledby="hs-t"><h2 id="hs-t">' + t("histTitle") + "</h2>" +
-          '<p class="small muted">' + t("histNote") + "</p>" +
-          (keys.length ? keys.map(function (k) { var e = h[k], L = window.WYKLADY[e.lec]; return '<button class="hitem" data-h="' + esc(k) + '"><b>' + esc(L ? tx(L, "title") : e.lec) + '</b><span class="small muted">' + esc(fmtDate(e.at)) + ", " + t("histAnswers") + Object.keys(e.my || {}).length + "</span></button>"; }).join("") : '<p class="muted">' + t("histEmpty") + "</p>") +
-          '<button class="btn ghost" id="hsclose" style="margin-top:14px">' + t("close") + "</button>" +
-          (keys.length ? '<button class="btn ghost danger" id="hsdel" style="margin-top:10px">' + (delArm ? t("histDelArm") : t("histDel")) + "</button>" : "") + "</div>";
+        var body = keys.map(function (k) {
+          var e = h[k], L = window.WYKLADY[e.lec], bl = blocksOf(e);
+          if (!L || !bl.length) return "";
+          return '<section class="hsec"><p class="hdate">' + esc(fmtDate(e.at)) + '</p><h3 class="hlec">' + esc(tx(L, "title")) + "</h3>" +
+            bl.map(function (b) {
+              var n = b.questions.length, a = b.questions.filter(function (q) { return e.my[q.id] && e.my[q.id].length; }).length;
+              return '<button class="hrow" data-hk="' + esc(k) + '" data-hb="' + esc(b.id) + '"><span class="hrt">' + esc(tx(b, "title")) + '</span><span class="hrs">' + n + " " + plural(n, "qWord") + " · " + a + " " + plural(a, "aWord") + '</span><span class="hra" aria-hidden="true">›</span></button>';
+            }).join("") + "</section>";
+        }).join("");
+        d.innerHTML = '<div class="sheet long" role="dialog" aria-modal="true" aria-labelledby="hs-t"><div class="hhead"><h2 id="hs-t">' + t("histTitle") + '</h2><button class="btn ghost small" id="hsclose">' + t("close") + "</button></div>" +
+          '<p class="small muted">' + t("histNote") + "</p>" + (body || '<p class="muted">' + t("histEmpty") + "</p>") +
+          (body ? '<button class="linkbtn danger" id="hsdel">' + (delArm ? t("histDelArm") : t("histDel")) + "</button>" : "") + "</div>";
         d.querySelector("#hsclose").onclick = close;
         var del = d.querySelector("#hsdel"); if (del) del.onclick = function () { if (!delArm) { delArm = true; list(); return; } store.set(HKEY, {}); delArm = false; list(); };
-        d.querySelectorAll("[data-h]").forEach(function (x) { x.onclick = function () { detail(x.getAttribute("data-h")); }; });
+        d.querySelectorAll("[data-hk]").forEach(function (x) { x.onclick = function () { game(x.getAttribute("data-hk"), x.getAttribute("data-hb")); }; });
       };
-      var detail = function (k) {
-        var e = histAll()[k], L = e && window.WYKLADY[e.lec];
-        d.innerHTML = '<div class="sheet long" role="dialog" aria-modal="true" aria-labelledby="hs-t"><button class="linkbtn" id="hsback">' + t("histBack") + '</button><h2 id="hs-t">' + esc(L ? tx(L, "title") : (e ? e.lec : "")) + '</h2><p class="small muted">' + esc(e ? fmtDate(e.at) : "") + '</p><div id="hsbody"><p class="muted">' + t("histLoading") + "</p></div></div>";
-        d.querySelector("#hsback").onclick = list;
-        if (!e || !L) { d.querySelector("#hsbody").innerHTML = '<p class="muted">' + t("histGone") + "</p>"; return; }
-        be.getArchive(e.code + "_" + e.run).then(function (a) {
-          var box = d.querySelector("#hsbody"); if (!box) return;
-          var my = e.my || {}, res = (a && a.res) || {};
-          var qs = allQuestions(L).filter(function (q) { return res[q.id] || my[q.id]; });
-          var html = a ? "" : '<div class="note yel">' + t("histWait") + "</div>";
-          html += qs.map(function (q) {
-            var r = res[q.id], mine = my[q.id], lab = function (arr) { return arr.map(function (i) { return (tx(q, "options").length > 2 ? LET[i] + ". " : "") + tx(q, "options")[i]; }).join(", "); };
-            return '<div class="q">' + (tx(q, "sub") ? '<p class="qsub">' + esc(tx(q, "sub")) + "</p>" : "") + '<p class="txt">' + esc(tx(q, "text")) + "</p>" +
-              '<p class="small">' + (mine && mine.length ? t("yourAns") + esc(dot(lab(mine))) : t("noAns")) + (q.reveal && q.correct ? " " + t("correctAns") + esc(dot(lab(q.correct))) : "") + "</p>" +
-              (r ? '<p class="small muted">' + t("groupRes", r.n) + "</p>" + barsHtml(q, r.c, r.n, mine, true) : a ? '<p class="small muted">' + t("histNoRes") + "</p>" : "") +
-              (r && q.reveal && tx(q, "explain") ? '<div class="note answer"><b>' + t("solution") + "</b> " + esc(tx(q, "explain")) + "</div>" : "") + "</div>";
-          }).join("");
-          if (e.asked && e.asked.length) html += '<h3>' + t("histAsked") + "</h3>" + e.asked.map(function (x) { return '<p class="hq">' + esc(x) + "</p>"; }).join("");
-          if (a && a.shown && a.shown.length) html += '<h3>' + t("histShown") + "</h3>" + a.shown.map(function (x) { return '<p class="hq">' + esc(x.text || "") + "</p>"; }).join("");
-          if (!qs.length && !(e.asked && e.asked.length)) html += '<p class="muted">' + t("histNothing") + "</p>";
-          box.innerHTML = html;
-        }).catch(function (er) { console.error(er); var box = d.querySelector("#hsbody"); if (box) box.innerHTML = '<p class="muted">' + t("histErr") + "</p>"; });
+      var game = function (k, bid, openQ) {
+        var e = histAll()[k], L = e && window.WYKLADY[e.lec], b = L && L.blocks.filter(function (x) { return x.id === bid; })[0];
+        if (!b) { list(); return; }
+        openQ = openQ || {};
+        var draw = function (a) {
+          var res = (a && a.res) || {};
+          d.innerHTML = '<div class="sheet long" role="dialog" aria-modal="true" aria-labelledby="hs-t"><button class="linkbtn" id="hsback">' + t("histBack") + '</button><p class="hdate">' + esc(tx(L, "title")) + " · " + esc(fmtDate(e.at)) + '</p><h2 id="hs-t">' + esc(tx(b, "title")) + "</h2>" +
+            sumCard(b.questions, e.my || {}) + (a ? '<p class="small muted">' + t("tapForAll") + "</p>" : '<div class="note yel">' + t("histWait") + "</div>") +
+            b.questions.map(function (q, i) { return qCard(q, i, res[q.id], (e.my || {})[q.id], openQ[q.id]); }).join("") + "</div>";
+          d.querySelector("#hsback").onclick = list;
+          d.querySelectorAll("[data-qc]").forEach(function (x) { x.onclick = function () { var id = x.getAttribute("data-qc"); openQ[id] = !openQ[id]; draw(a); }; });
+        };
+        if (arch[k] !== undefined) return draw(arch[k]);
+        d.innerHTML = '<div class="sheet long"><p class="muted">' + t("histLoading") + "</p></div>";
+        be.getArchive(e.code + "_" + e.run).then(function (a) { arch[k] = a || null; draw(arch[k]); }).catch(function (er) { console.error(er); arch[k] = null; draw(null); });
       };
       d.onclick = function (ev) { if (ev.target === d) close(); };
       document.body.appendChild(d);
-      if (key && histAll()[key]) detail(key); else list();
+      if (key && histAll()[key]) { var bl = blocksOf(histAll()[key]); if (bl.length === 1) game(key, bl[0].id); else list(); } else list();
     }
 
     function doneBtn(k, missing) {
       var armed = S.endArmQ === k && missing > 0;
-      return '<button class="btn" data-done="' + esc(k) + '" data-missing="' + missing + '" style="margin-top:14px">' + (armed ? t("doneArm", missing) : t("done")) + "</button>";
+      return '<button class="btn' + (armed ? " arm" : "") + '" data-done="' + esc(k) + '" data-missing="' + missing + '">' + (armed ? t("doneArm", missing) : t("done")) + "</button>";
     }
     function noSession() {
       return hero("cover.jpg", t("codeEy") + code, t("noSess"), true) + '<div class="body"><p>' + t("noSessTxt", "<b>" + esc(code) + "</b>") + '</p><button class="btn ghost" id="othercode">' + t("otherCode") + "</button></div>";
@@ -917,15 +1027,25 @@
       var shown = (s.shown || []).filter(function (q) { return !S.hideShown[q.id]; }).map(function (q) { return '<div class="shown"><button class="shx" data-hide="' + esc(q.id) + '" aria-label="' + t("hideAria") + '">' + t("hide") + '</button><p class="eyebrow">' + t("fromRoom") + "</p><p>" + esc(tx(q, "text")) + "</p></div>"; }).join("");
       var canAsk = !PREVIEW && S.sess && s.phase !== "end";
       var wait = Math.ceil((S.askUntil - Date.now()) / 1000);
-      var bar = canAsk ? '<div class="askbar">' + (S.askMsg ? '<p class="askmsg">' + esc(S.askMsg) + "</p>" : "") +
-        '<button id="askbtn"' + (wait > 0 ? " disabled" : "") + ">" + (wait > 0 ? t("askNext", wait) : t("ask")) + "</button></div>" : "";
-      var me = PREVIEW ? "" : '<div class="mebar">' + avImg(S.me) + "<b>" + esc(S.me.nick) + '</b><button id="mebtn">' + t("myProfile") + "</button></div>";
-      $app.innerHTML = '<div class="st">' + demoBadge() + me + (shown ? '<div class="shownwrap">' + shown + "</div>" : "") + html + "</div>" + bar;
-      if (S.sess && S.items[S.sess.cur] && S.items[S.sess.cur].type === "group" && S.sess.phase === "open") window.scrollTo(0, y);
+      var prim = S.bar || "";
+      var askB = canAsk ? '<button id="askbtn" class="' + (prim ? "askc" : "askw") + '"' + (wait > 0 ? " disabled" : "") + (prim ? ' aria-label="' + esc(wait > 0 ? t("askNext", wait) : t("ask")) + '"' : "") + ">" + ICON.chat + "<span>" + (wait > 0 ? (prim ? wait + " s" : t("askNext", wait)) : (prim ? t("askShort") : t("ask"))) + "</span></button>" : "";
+      var bar = prim || askB ? '<div class="askbar">' + (S.askMsg ? '<p class="askmsg">' + esc(S.askMsg) + "</p>" : "") + '<div class="abrow">' + prim + askB + "</div></div>" : "";
+      var ph = s.phase || "lobby";
+      var me = PREVIEW ? "" : '<div class="mebar">' + avImg(S.me) + "<b>" + esc(S.me.nick) + '</b><span class="phpill ' + ph + '" role="status">' + esc(phWord(ph)) + '</span><button id="mebtn">' + t("myProfile") + "</button></div>";
+      $app.innerHTML = '<div class="st' + (bar ? " hasbar" : "") + '">' + demoBadge() + me + (shown ? '<div class="shownwrap">' + shown + "</div>" : "") + html + "</div>" + bar;
+      sendAck();
+      var rk = stepKey(S.sess); if (rk && rk === S.rStep) window.scrollTo(0, y); else window.scrollTo(0, 0); S.rStep = rk;
       bind();
       if (fq) { var fe = $app.querySelector(fq); if (fe) try { fe.focus({ preventScroll: true }); } catch (e) {} }
     }
 
+    function stepKey(s) { return s ? [s.phase, s.cur, s.openSeq || 0].join(":") : ""; }
+    function sendAck() {
+      if (PREVIEW || !S.nick || !S.sess || !be.ack) return;
+      var k = stepKey(S.sess); if (k === S.ackK) return;
+      S.ackK = k; clearTimeout(S.ackT);
+      S.ackT = setTimeout(function () { be.ack(code, k).catch(function (e) { console.error(e); S.ackK = null; }); }, 300);
+    }
     function submit(q, choice) {
       var it = S.items[S.sess.cur];
       var prev = S.my[q.id];
@@ -977,6 +1097,8 @@
       $app.querySelectorAll("[data-hide]").forEach(function (b) { b.onclick = function () { S.hideShown[b.getAttribute("data-hide")] = 1; render(); }; });
       var mb = document.getElementById("mebtn"); if (mb) mb.onclick = profileSheet;
       var ho = document.getElementById("histopen"); if (ho) ho.onclick = function () { openHist(ho.getAttribute("data-h")); };
+      var sb = document.getElementById("splitbtn"); if (sb) sb.onclick = function () { S.showSplit = !S.showSplit; render(); if (S.showSplit) setTimeout(function () { var e = $app.querySelector(".splitsec"); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); };
+      $app.querySelectorAll("[data-qc]").forEach(function (x) { x.onclick = function () { var k = x.getAttribute("data-qc"); S.qcOpen = S.qcOpen || {}; S.qcOpen[k] = !S.qcOpen[k]; render(); }; });
       $app.querySelectorAll("[data-mev]").forEach(function (x) { x.onclick = function () { S.mSel = x.getAttribute("data-mev"); render(); }; });
       $app.querySelectorAll("[data-mc]").forEach(function (x) { x.onclick = function () { matchPick(+x.getAttribute("data-mc")); }; });
       $app.querySelectorAll(".opt[data-q]").forEach(function (b) {
@@ -1023,6 +1145,7 @@
         if (s && (!S.lec || S.lec !== window.WYKLADY[s.lecture])) { S.lec = window.WYKLADY[s.lecture]; S.items = S.lec ? itemsOf(S.lec) : []; }
         if (s && !S.lec) return fail(t("unknownLec", s.lecture));
         if (!S.lec) S.lec = { title: "Wykład na żywo", subtitle: "Sesja " + code, image: "cover.jpg", blocks: [] };
+        if (s && stepKey(s) !== S.lastStep) { S.lastStep = stepKey(s); S.showSplit = false; S.qcOpen = {}; }
         S.loaded = true; S.msg = ""; render();
       });
     }).catch(function (e) {
@@ -1118,14 +1241,15 @@
     }
     function start(code) {
       P.code = code; preview(code); try { sessionStorage.setItem("nz:hostcode", code); } catch (e) {}
-      [P.unS, P.unP, P.unA].forEach(function (u) { if (u) u(); });
+      [P.unS, P.unP, P.unA, P.unK].forEach(function (u) { if (u) u(); });
+      P.acks = {}; if (be.watchAcks) P.unK = be.watchAcks(code, function (a) { P.acks = a || {}; render(); });
       P.unS = be.watchSession(code, function (s) {
         if (!s) { $app.innerHTML = '<div class="setup"><h1>Nie ma sesji ' + esc(code) + '</h1><button class="btn ghost" id="b">Wróć</button></div>'; document.getElementById("b").onclick = setup; return; }
         P.sess = s; P.lec = window.WYKLADY[s.lecture]; P.items = itemsOf(P.lec); CL = s.lang === "en" ? "en" : "pl";
         watchAnswersFor(P.items[s.cur]); render();
       });
       P.pReady = false;
-      P.unP = be.watchPlayers(code, function (p) { P.players = p || {}; P.pReady = true; render(); });
+      P.unP = be.watchPlayers(code, function (p) { P.players = p || {}; P.pReady = true; pushLive(); render(); });
       if (P.unQ) P.unQ();
       P.unQ = be.watchQuestions(code, function (list) { P.qs = (list || []).sort(function (a, b) { return a.at - b.at; }); render(); });
     }
@@ -1138,7 +1262,7 @@
       if (!key) return;
       var f = key.split(":");
       P.aReady = false;
-      P.unA = be.watchAnswers(P.code, f[0], f[1], function (list) { P.answers = list || []; P.aReady = true; render(); });
+      P.unA = be.watchAnswers(P.code, f[0], f[1], function (list) { P.answers = list || []; P.aReady = true; pushLive(); render(); });
     }
 
     function upd(patch) { return be.updateSession(P.code, patch).catch(function (e) { console.error(e); alertBox("Nie udało się zapisać zmiany w bazie."); }); }
@@ -1158,7 +1282,9 @@
     function openPatch(it) {
       var qs = qsOf(it), m = {};
       qs.forEach(function (q) { m[q.id] = tx(q, "options").map(function (o, i) { return i; }); });
-      return { phase: "open", open: it.type === "group" ? it.block.id : it.q.id, openBlk: it.block.id, openQs: m, openMulti: qs.filter(function (q) { return q.multi; }).map(function (q) { return q.id; }) };
+      var oid = it.type === "group" ? it.block.id : it.q.id;
+      P.livePushed = { k: oid, n: 0, N: nPlayers() }; P.liveAt = Date.now();
+      return { phase: "open", openSeq: Date.now(), live: P.livePushed, open: oid, openBlk: it.block.id, openQs: m, openMulti: qs.filter(function (q) { return q.multi; }).map(function (q) { return q.id; }) };
     }
     function openVote() { upd(openPatch(P.items[P.sess.cur])); }
     function closeVote() { upd({ phase: "closed", open: null, openQs: {}, openMulti: [] }); }
@@ -1195,58 +1321,125 @@
       if (s.phase !== "results" || !dim || (q.noSplit && q.noSplit.indexOf(dim.id) >= 0)) return "";
       return '<p class="eyebrow" style="margin-top:14px">Podział: ' + esc(tx(dim, "label") || tx(dim, "text")) + "</p>" + splitHtml(q, r, dim);
     }
+    function stepKeyP(s) { return s ? [s.phase, s.cur, s.openSeq || 0].join(":") : ""; }
+    function answered(it) {
+      var o = {};
+      P.answers.forEach(function (a) { var p = P.players[a.uid]; if (p) o[p.pid || a.uid] = 1; });
+      return Object.keys(o).length;
+    }
+    function syncInfo() {
+      var k = stepKeyP(P.sess), uids = Object.keys(P.players), seen = uids.filter(function (u) { return P.acks && P.acks[u] && P.acks[u].step === k; }).length;
+      return { seen: seen, n: uids.length };
+    }
+    function pushLive() {
+      var s = P.sess; if (!s || s.phase !== "open" || !s.open || !P.aReady) return;
+      var v = { k: s.open, n: answered(P.items[s.cur]), N: nPlayers() }, last = P.livePushed;
+      if (last && last.k === v.k && last.n === v.n && last.N === v.N) return;
+      var wait = 15000 - (Date.now() - (P.liveAt || 0));
+      if (last && last.k === v.k && wait > 0) { clearTimeout(P.liveT); P.liveT = setTimeout(pushLive, wait + 50); return; }
+      P.livePushed = v; P.liveAt = Date.now(); upd({ live: v });
+    }
+    function axis(ph) {
+      var steps = [["lobby", "Poczekalnia"], ["ready", "Start"], ["open", "Głosowanie"], ["results", "Wyniki"], ["pause", "Pauza"], ["end", "Koniec"]];
+      var cur = ph === "intro" ? "ready" : ph === "closed" ? "open" : ph;
+      return '<ol class="axis" aria-label="Fazy sesji">' + steps.map(function (x) { return '<li class="' + (x[0] === cur ? "now" : "") + '"' + (x[0] === cur ? ' aria-current="step"' : "") + ">" + x[1] + (x[0] === cur ? "<small>teraz</small>" : "") + "</li>"; }).join("") + "</ol>";
+    }
+    function pcard(eye, big, sub) { return '<section class="pcard"><span class="hce">' + eye + '</span><p class="pbig">' + big + "</p>" + (sub ? '<p class="hcs">' + sub + "</p>" : "") + "</section>"; }
+    function qSum(q, r) {
+      if (!r || !r.n) return { big: "Brak odpowiedzi", short: "brak odpowiedzi" };
+      var opts = tx(q, "options");
+      if (q.reveal && q.correct && q.correct.length === 1) {
+        var ci = q.correct[0], p = pct(r.c[ci] || 0, r.n);
+        return { big: p + " % wybrało poprawną odpowiedź " + LET[ci], short: "poprawna " + LET[ci] + " · " + p + " %" };
+      }
+      var m = 0; opts.forEach(function (o, i) { if ((r.c[i] || 0) > (r.c[m] || 0)) m = i; });
+      return { big: "Najczęstsza odpowiedź " + LET[m] + " · " + pct(r.c[m] || 0, r.n) + " %", short: "najczęściej " + LET[m] + " · " + pct(r.c[m] || 0, r.n) + " %" };
+    }
+    function plainRows(q) {
+      return '<ul class="orows">' + tx(q, "options").map(function (o, i) { return '<li class="orow n">' + lbadge(i, "n") + '<span class="ot">' + esc(o) + "</span></li>"; }).join("") + "</ul>";
+    }
+    function qTitle(q) {
+      var tl = tx(q, "text").length;
+      return (tx(q, "sub") ? '<p class="sub">' + esc(tx(q, "sub")) + "</p>" : "") + "<h1" + (tl > 220 ? ' class="xlong"' : tl > 120 ? ' class="long"' : "") + ">" + esc(tx(q, "text")) + "</h1>";
+    }
     function mainView() {
-      var s = P.sess, it = P.items[s.cur], N = nPlayers();
-      if (s.phase === "end") {
+      var s = P.sess, it = P.items[s.cur], N = nPlayers(), ph = s.phase;
+      if (ph === "end") {
         var qs = allQuestions(P.lec), res = s.res || {};
-        return '<p class="phase">Koniec</p><h1>Podsumowanie</h1><div class="grid9">' + qs.filter(function (q) { return res[q.id]; }).map(function (q) {
-          return '<div class="cell"><p class="t">' + esc(tx(q, "sub") ? tx(q, "sub") + " · " : "") + esc(tx(q, "text")) + "</p>" + barsHtml(q, res[q.id].c, res[q.id].n, null) + "</div>";
+        return axis(ph) + pcard("KONIEC", "Sesja zakończona", "Studenci widzą podsumowanie w Mój profil, w Moje ćwiczenia.") + '<div class="grid9">' + qs.filter(function (q) { return res[q.id]; }).map(function (q) {
+          return '<div class="cell"><p class="t">' + esc(tx(q, "sub") ? tx(q, "sub") + " · " : "") + esc(tx(q, "text")) + "</p>" + optRows(q, res[q.id].c, res[q.id].n, null, true) + "</div>";
         }).join("") + "</div>";
       }
       if (!it) {
         var pls = Object.keys(P.players).map(function (k) { return P.players[k]; });
-        return '<div class="lobby"><div><p class="eyebrow">' + esc(tx(P.lec, "subtitle")) + "</p><h1>" + esc(tx(P.lec, "title")) + '</h1><p class="lead">Zeskanuj kod, wpisz nick i czekaj na pierwszą bramkę.</p>' +
-          '<p style="font-size:30px;font-weight:700">Dołączyło: ' + N + "</p>" + (P.showNicks ? '<div class="nicks">' + pls.map(function (x) { return "<span>" + avImg(x, "avs", true) + esc(x.nick) + "</span>"; }).join("") + "</div>" : "") + "</div>" + qrHtml() + "</div>" + gamesHtml(true);
+        return axis("lobby") + '<div class="lobby"><div>' + pcard("POCZEKALNIA", N + " " + osob(N) + " w sesji", "Zeskanuj kod, wpisz nick i czekaj na pierwszą grę.") + '<p class="eyebrow">' + esc(tx(P.lec, "subtitle")) + "</p><h1>" + esc(tx(P.lec, "title")) + "</h1>" +
+          (P.showNicks ? '<div class="nicks">' + pls.map(function (x) { return "<span>" + avImg(x, "avs", true) + esc(x.nick) + "</span>"; }).join("") + "</div>" : "") + "</div>" + qrHtml() + "</div>" + gamesHtml(true);
       }
       var b = it.block;
-      var badge = '<p class="phase ' + (s.phase === "open" ? "open" : s.phase === "results" ? "results" : "") + '">' + ({ intro: "Wstęp do gry", ready: "Czeka na otwarcie", open: "Głosowanie otwarte", closed: "Głosowanie zamknięte", results: "Wyniki", pause: "Pauza na telefonach" }[s.phase] || s.phase) + "</p>";
-      if (it.type === "intro") return badge + '<p class="eyebrow">' + esc(tx(P.lec, "title")) + "</p><h1>" + esc(tx(b, "title")) + '</h1><p class="lead">' + esc(tx(b, "intro") || tx(b, "lead") || "") + '</p><img class="big-img" src="' + esc(b.image) + '" alt="">';
-      var show = s.phase === "results" || P.live;
+      if (it.type === "intro") return axis(ph) + pcard("WSTĘP DO GRY", esc(tx(b, "title")), "Telefony pokazują wstęp. Dalej od razu otworzy głosowanie.") + '<p class="lead">' + esc(tx(b, "intro") || tx(b, "lead") || "") + '</p><img class="big-img" src="' + esc(b.image) + '" alt="">';
+      var show = ph === "results" || P.live;
+      var card = function (n) {
+        if (ph === "ready") return pcard("START", "Głosowanie jeszcze zamknięte", "Telefony pokazują: Zaczynamy grę. Patrz na telefon.");
+        if (ph === "pause") return pcard("PAUZA", "Telefony czekają", "Gdy dojdziesz do slajdu z pytaniem, otwórz głosowanie.");
+        if (ph === "open") return pcard("GŁOSOWANIE", n + " z " + N + " osób odpowiedziało", "");
+        if (ph === "closed") return pcard("ZAMKNIĘTE", n + " odpowiedzi", "Wyniki nie są jeszcze pokazane na telefonach.");
+        return null;
+      };
       if (it.type === "group") {
-        var uids = {}; P.answers.forEach(function (a) { if (P.players[a.uid]) uids[a.uid] = 1; });
-        var who = Object.keys(uids).length;
-        return badge + '<p class="eyebrow">' + esc(tx(P.lec, "title")) + "</p><h1>" + esc(tx(b, "title")) + '</h1><p class="lead">Odpowiada: <b>' + who + "</b> z " + N + ' osób</p><div class="grid9">' +
-          b.questions.map(function (q, i) {
-            var r = s.phase === "results" && s.res && s.res[q.id] ? s.res[q.id] : countAnswers(q, P.answers, P.players);
-            return '<div class="cell"><p class="t">' + (i + 1) + ". " + esc(tx(q, "text")) + "</p>" + (show ? barsHtml(q, r.c, r.n, null, s.phase === "results") + panelSplit(q, r) : '<p class="muted small">Odpowiedzi: ' + r.n + "</p>") + "</div>";
+        var qs2 = b.questions, who = answered(it), res2 = s.res || {};
+        if (P.expKey !== it.key) { P.expKey = it.key; P.expQ = 0; }
+        var c0 = card(who);
+        if (!c0) {
+          var rv = qs2.filter(function (q) { return q.reveal && q.correct && q.correct.length === 1 && res2[q.id] && res2[q.id].n; });
+          if (rv.length) { var avg = Math.round(rv.reduce(function (a, q) { return a + pct(res2[q.id].c[q.correct[0]] || 0, res2[q.id].n); }, 0) / rv.length); c0 = pcard("WYNIKI", "Średnio " + avg + " % poprawnych odpowiedzi", who + " z " + N + " osób odpowiedziało w tej grze"); }
+          else c0 = pcard("WYNIKI", who + " z " + N + " osób odpowiedziało", "Kliknij pytanie, żeby zobaczyć jego wyniki.");
+        }
+        return axis(ph) + '<p class="eyebrow">' + esc(tx(P.lec, "title")) + "</p><h1>" + esc(tx(b, "title")) + "</h1>" + c0 + '<div class="pov">' +
+          qs2.map(function (q, i) {
+            var r = ph === "results" && res2[q.id] ? res2[q.id] : countAnswers(q, P.answers, P.players), open = i === P.expQ;
+            var line = show ? qSum(q, r).short : "odpowiedzi " + r.n;
+            return '<div class="pq' + (open ? " open" : "") + '"><button class="pqh" data-pq="' + i + '" aria-expanded="' + open + '"><span class="qcn">' + (i + 1) + '</span><span class="pqt">' + esc(tx(q, "sub") ? tx(q, "sub") : tx(q, "text")) + '</span><span class="pqs">' + esc(line) + "</span></button>" +
+              (open ? '<div class="pqb"><p class="pqx">' + esc(tx(q, "text")) + "</p>" + (show ? optRows(q, r.c, r.n, null, ph === "results") + panelSplit(q, r) : plainRows(q)) +
+                (ph === "results" && tx(q, "explain") ? '<p class="solu">' + "<b>Rozwiązanie.</b> " + esc(tx(q, "explain")) + "</p>" : "") + "</div>" : "") + "</div>";
           }).join("") + "</div>";
       }
-      var q = it.q, r2 = s.phase === "results" && s.res && s.res[q.id] ? s.res[q.id] : countAnswers(q, P.answers, P.players);
-      return badge + '<p class="eyebrow">' + esc(tx(b, "title")) + "</p>" + (tx(q, "sub") ? '<p class="sub">' + esc(tx(q, "sub")) + "</p>" : "") + "<h1>" + esc(tx(q, "text")) + "</h1>" +
-        (tx(q, "image") ? '<img class="big-img" src="' + esc(tx(q, "image")) + '" alt="">' : "") +
-        '<p class="lead">Odpowiedzi: <b>' + r2.n + "</b> z " + N + "</p>" +
-        (show ? barsHtml(q, r2.c, r2.n, null, s.phase === "results") + panelSplit(q, r2) : '<div class="bars">' + tx(q, "options").map(function (o, i) { return '<div class="bar"><span class="lab">' + (tx(q, "options").length > 2 ? LET[i] + ". " : "") + esc(o) + "</span></div>"; }).join("") + "</div>") +
-        (s.phase === "results" && tx(q, "explain") ? '<div class="note" style="font-size:20px;max-width:1100px">' + esc(tx(q, "explain")) + "</div>" : "");
+      var q = it.q, r2 = ph === "results" && s.res && s.res[q.id] ? s.res[q.id] : countAnswers(q, P.answers, P.players);
+      var c1 = card(r2.n) || pcard("WYNIKI", qSum(q, r2).big, r2.n + " odpowiedzi");
+      var img = tx(q, "image") ? '<img class="big-img side" src="' + esc(tx(q, "image")) + '" alt="">' : "";
+      return axis(ph) + '<p class="eyebrow">' + esc(tx(b, "title")) + (b.questions.length > 1 ? " · pytanie " + (b.questions.indexOf(q) + 1) + " z " + b.questions.length : "") + "</p>" + c1 +
+        '<div class="pqgrid' + (img ? " img" : "") + '"><div>' + qTitle(q) + (show ? optRows(q, r2.c, r2.n, null, ph === "results") : plainRows(q)) +
+        (ph === "results" && tx(q, "explain") ? '<p class="solu"><b>Rozwiązanie.</b> ' + esc(tx(q, "explain")) + "</p>" : "") + (show ? panelSplit(q, r2) : "") + "</div>" + img + "</div>";
     }
 
     function ctrl() {
       var s = P.sess, it = P.items[s.cur], ph = s.phase;
       var canVote = it && it.type !== "intro" && ph !== "end";
-      var b = function (id, label, cls, dis) { return '<button id="' + id + '" class="' + (cls || "") + '"' + (dis ? " disabled" : "") + ">" + label + "</button>"; };
       if (ph === "end") return '<div class="ctrl"><div class="row"><b>Sesja zakończona.</b><span class="sp"></span><span class="small muted">Aby zacząć ponownie, kliknij Zmień sesję.</span></div></div>';
-      if (s.cur < 0) return '<div class="ctrl">' + b("next", "Pierwsza gra", "go", !P.items.length) + '<span class="sp"></span><label><input type="checkbox" id="nicks"' + (P.showNicks ? " checked" : "") + "> pokaż nicki</label></div>";
-      var rec = !it ? "" : it.type === "intro" ? "next" : !canVote ? "" : ph === "ready" || ph === "pause" ? "open" : ph === "open" || ph === "closed" ? "res" : ph === "results" ? "next" : "";
-      var B = function (id, label, cls, dis, num) { return '<button id="' + id + '" class="' + (cls || "") + (rec === id && !dis ? " rec" : "") + '"' + (dis ? " disabled" : "") + ">" + (num ? '<span class="n">' + num + "</span>" : "") + label + "</button>"; };
-      return '<div class="ctrl"><p class="hint">' + esc(stepHint(it, ph)) + '</p><div class="row">' + B("prev", "← Wstecz", "ghost", s.cur < 0) +
-        '<div class="flow">' + B("open", "Otwórz głosowanie", "go", !canVote || ph === "open", 1) +
-        B("res", !(P.aReady && P.pReady) ? "Wczytuję dane…" : ph === "open" ? "Zamknij i pokaż wyniki" : "Pokaż wyniki", "mag", !canVote || ph === "results" || ph === "ready" || ph === "pause" || !P.aReady || !P.pReady, 2) +
-        B("pause", "Pauza", "ghost", !canVote || ph === "pause" || ph === "open") + "</div>" +
-        '<span class="sp"></span>' + B("next", "Dalej →", "go", s.cur >= P.items.length - 1) + "</div>" +
-        '<div class="row sub">' + (canVote && ph === "open" ? B("close", "Zamknij bez pokazywania wyników", "ghost small") : "") + (ph === "results" && splitDims().length ? '<div class="splitbar"><span>Podział na telefonach</span>' +
+      if (s.cur < 0) return '<div class="ctrl"><div class="row"><button id="next" class="prim"' + (P.items.length ? "" : " disabled") + '>Pierwsza gra →</button><span class="sp"></span><label><input type="checkbox" id="nicks"' + (P.showNicks ? " checked" : "") + "> pokaż nicki</label></div></div>";
+      var rec = it.type === "intro" ? "next" : !canVote ? "" : ph === "ready" || ph === "pause" ? "open" : ph === "open" || ph === "closed" ? "res" : ph === "results" ? "next" : "";
+      var nx = P.items[s.cur + 1], nextLabel = "Dalej →";
+      if (it.type === "intro") nextLabel = "Dalej, otwórz głosowanie →";
+      else if (nx && nx.block === it.block && nx.type === "q") nextLabel = "Dalej, pytanie " + (it.block.questions.indexOf(nx.q) + 1) + " →";
+      else if (nx) nextLabel = "Dalej, " + tx(nx.block, "title") + " →";
+      else nextLabel = "To ostatnia gra";
+      var acts = {
+        open: { label: "Otwórz głosowanie", dis: !canVote || ph === "open" },
+        res: { label: !(P.aReady && P.pReady) ? "Wczytuję dane…" : ph === "open" ? "Zamknij i pokaż wyniki" : "Pokaż wyniki", dis: !canVote || ph === "results" || ph === "ready" || ph === "pause" || !P.aReady || !P.pReady },
+        next: { label: nextLabel, dis: s.cur >= P.items.length - 1 },
+        pause: { label: "Pauza", dis: !canVote || ph === "pause" || ph === "open" },
+        prev: { label: "← Wstecz", dis: s.cur < 0 },
+        close: { label: "Zamknij bez wyników", dis: !canVote || ph !== "open" }
+      };
+      var btn = function (id, cls) { var a = acts[id]; return '<button id="' + id + '" class="' + cls + '"' + (a.dis ? " disabled" : "") + ">" + esc(a.label) + "</button>"; };
+      var order = ["open", "res", "next", "pause", "close", "prev"].filter(function (k) { return k !== rec; });
+      var sy = syncInfo(), warn = sy.n && sy.seen < Math.ceil(0.9 * sy.n);
+      var sync = '<div class="sync' + (warn ? " warn" : "") + '" role="status"><span><b>' + sy.seen + "</b> z " + sy.n + " telefonów " + (warn ? "dochodzi do tego kroku" : "widzi ten krok") + "</span>" + (canVote && (ph === "open" || ph === "closed" || ph === "results") ? "<span><b>" + answered(it) + "</b> odpowiedzi</span>" : "") + "</div>";
+      return '<div class="ctrl"><div class="row">' + (rec ? btn(rec, "prim") : "") + order.map(function (k) { return btn(k, "sec"); }).join("") + "</div>" +
+        '<div class="row sub">' + sync + '<p class="hint">' + esc(stepHint(it, ph)) + "</p>" + (ph === "results" && splitDims().length ? '<div class="splitbar"><span>Podział</span>' +
           ['<button data-split="" class="' + (!s.split ? "on" : "") + '">Bez podziału</button>'].concat(splitDims().map(function (d) {
             return '<button data-split="' + esc(d.id) + '" class="' + (s.split === d.id ? "on" : "") + '">' + esc(tx(d, "label") || tx(d, "text")) + "</button>";
           })).join("") + "</div>" : "") +
-        '<span class="sp"></span><label><input type="checkbox" id="live"' + (P.live ? " checked" : "") + "> wyniki na bieżąco w panelu</label></div></div>";
+        '<label><input type="checkbox" id="live"' + (P.live ? " checked" : "") + "> wyniki na bieżąco</label></div></div>";
     }
 
     function stepHint(it, ph) {
@@ -1255,7 +1448,7 @@
       if (it.type === "intro") return "Wstęp do gry „" + tx(b, "title") + "”. Studenci czytają go na telefonach. Gdy skończysz go omawiać, kliknij Dalej. Głosowanie otworzy się od razu.";
       var grp = it.type === "group", idx = grp ? 0 : qs.indexOf(it.q) + 1, last = grp || idx === qs.length;
       var kind = grp ? (b.mode === "dopasuj" ? "W tej grze studenci łączą wszystkie pary naraz, więc wyniki pokazujesz raz, po całej grze." : "W tej grze wszystkie pytania (" + qs.length + ") są otwarte naraz, więc wyniki pokazujesz raz, po całej grze.")
-        : "Pytanie " + idx + " z " + qs.length + ". W tej grze pytania idą po kolei, więc wyniki pokazujesz po każdym pytaniu.";
+        : qs.length === 1 ? "W tej grze jest jedno pytanie." : "Pytanie " + idx + " z " + qs.length + ". W tej grze pytania idą po kolei, więc wyniki pokazujesz po każdym pytaniu.";
       var step = ph === "pause" && !grp ? "Telefony czekają. Gdy dojdziesz do slajdu z tym pytaniem, kliknij Otwórz głosowanie." : ph === "ready" || ph === "pause" ? "Teraz kliknij Otwórz głosowanie."
         : ph === "open" ? "Gdy większość odpowie, kliknij Zamknij i pokaż wyniki."
         : ph === "closed" ? "Teraz kliknij Pokaż wyniki."
@@ -1496,7 +1689,7 @@
           .then(function () { return upd({ phase: "end", open: null, openQs: {}, openMulti: [], split: null }); }).then(function () { return be.resetSession(P.code); }).catch(function (e) { console.error(e); });
       });
       $app.querySelectorAll("[data-split]").forEach(function (x) { x.onclick = function () { var v = x.getAttribute("data-split"); upd({ split: v || null }); }; });
-      on("back", function () { preview(null); try { sessionStorage.removeItem("nz:hostcode"); } catch (e) {} [P.unS, P.unP, P.unA, P.unQ].forEach(function (u) { if (u) u(); }); P.aKey = null; P.sess = null; setup(); });
+      on("back", function () { preview(null); try { sessionStorage.removeItem("nz:hostcode"); } catch (e) {} [P.unS, P.unP, P.unA, P.unQ, P.unK].forEach(function (u) { if (u) u(); }); P.aKey = null; P.sess = null; setup(); });
       var lv = document.getElementById("live"); if (lv) lv.onchange = function () { P.live = lv.checked; render(); };
       var nk = document.getElementById("nicks"); if (nk) nk.onchange = function () { P.showNicks = nk.checked; render(); };
       $app.querySelectorAll("[data-blk]").forEach(function (x) { x.onclick = function () {
@@ -1505,6 +1698,7 @@
         if (b && (!curIt || curIt.block !== b)) goTo(firstIndexOf(b));
       }; });
       $app.querySelectorAll("[data-go]").forEach(function (x) { x.onclick = function () { goTo(+x.getAttribute("data-go")); }; });
+      $app.querySelectorAll("[data-pq]").forEach(function (x) { x.onclick = function () { var i = +x.getAttribute("data-pq"); P.expQ = P.expQ === i ? -1 : i; render(); }; });
     }
 
     function handleKey(key) {
