@@ -174,6 +174,11 @@ window.WYKLADY.prawo_autorskie = {
             options: ["Klient traci autorskie prawa do swoich plików.", "Firma, która udostępnia chatbota, staje się współtwórcą raportu.", "Pliki mogą posłużyć do trenowania modelu, co grozi naruszeniem poufności wobec klienta."], correct: [2],
             explain: "Ryzyko przy wgrywaniu dokumentów klienta do darmowego narzędzia dotyczy przede wszystkim poufności, a nie praw autorskich. Przed wgraniem pliku warto sprawdzić, czy jest poufny, czyje są do niego prawa i co narzędzie zrobi z plikiem." }
       ]
+    },
+    {
+      id: "umowa", en: {"title": "A video contract for a café", "lead": "A draft contract from the Café. At most 6 changes and 4 flags. The contract can be sent only once."}, title: "Umowa na filmy dla kawiarni", mode: "umowa", image: "cover.jpg",
+      lead: "Projekt umowy od Kawiarni. Najwyżej 6 zmian i 4 flagi. Umowę wysyła się raz.",
+      questions: []
     }
   ]
 };
@@ -223,3 +228,14 @@ window.WYKLADY.wlasnosc_przemyslowa_en = Object.assign({}, window.WYKLADY.wlasno
   code: "DESIGN",
   lang: "en"
 });
+
+/* Umowa na filmy dla kawiarni jako osobna sesja, na przykład dla małych grup. Język telefonów wybierasz przy tworzeniu sesji. */
+window.WYKLADY.umowa = {
+  title: "Umowa na filmy dla kawiarni",
+  subtitle: "Prawo · ćwiczenie",
+  code: "UMOWA",
+  en: { title: "A video contract for a café", subtitle: "Law · exercise" },
+  image: "cover.jpg",
+  profile: [],
+  blocks: [window.WYKLADY.prawo_autorskie.blocks[1]]
+};

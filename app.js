@@ -23,7 +23,8 @@
     var out = [];
     lec.blocks.forEach(function (b) {
       if (b.intro) out.push({ type: "intro", block: b, key: b.id + ":intro" });
-      if (b.mode === "razem" || b.mode === "dopasuj") out.push({ type: "group", block: b, key: b.id });
+      if (b.mode === "umowa") out.push({ type: "umowa", block: b, key: b.id });
+      else if (b.mode === "razem" || b.mode === "dopasuj") out.push({ type: "group", block: b, key: b.id });
       else {
         b.questions.forEach(function (q) { out.push({ type: "q", block: b, q: q, key: q.id }); });
       }
@@ -320,6 +321,7 @@
       yourAnsL: "Twoja odpowiedź", correctAnsL: "Poprawna odpowiedź", sameAns: "Twoja odpowiedź to poprawna odpowiedź.", keyOk: "poprawna odpowiedź", keyMe: "Twój wybór", keyOther: "pozostałe", keyBoth: "Różowe tło to Twój wybór, a znak ✓ to poprawna odpowiedź.", keyOkOnly: "Znak ✓ to poprawna odpowiedź.", keyMeOnly: "Różowe tło to Twój wybór.",
       matchHow: "Kliknij wydarzenie, a potem państwo u góry ekranu. Para dostaje kolor państwa. Pary możesz zmieniać, dopóki nie klikniesz Gotowe.", matchPick: "Bez pary", matchNow: "Wybierz państwo u góry", matchFor: "Wydarzenie {0}. Wybierz państwo.",
       matchDup: "Jedno państwo jest przypisane do dwóch wydarzeń. Każde wydarzenie pasuje do innego państwa.",
+      ukLive: "{0} z {1} osób wysłało umowę", ukW1: "wysłana umowa", ukW2: "wysłane umowy", ukW5: "wysłanych umów", ukNav: "Przejdź do paragrafu umowy", ukScore: "Bilans", ukSaid: "Umowa wysłana.", histUk: "umowa wysłana", histUkWait: "Bilans i podsumowanie grupy pojawią się tutaj po zakończeniu wykładu. Poniżej jest Twoja wysłana umowa.",
       histTitle: "Moje ćwiczenia", histNote: "Twoje odpowiedzi i pytania są zapisane tylko na tym telefonie. Wyniki całej grupy pojawiają się po zakończeniu wykładu.",
       histEmpty: "Nie masz jeszcze zapisanych ćwiczeń na tym telefonie.", histAnswers: "liczba odpowiedzi ", histBack: "← Wróć do listy", histLoading: "Wczytuję podsumowanie…",
       histWait: "Wyniki całej grupy będą dostępne po zakończeniu wykładu.", histNoRes: "Wyniki tego pytania nie były pokazywane.", histAsked: "Moje pytania do prowadzącej",
@@ -392,6 +394,7 @@
       yourAnsL: "Your answer", correctAnsL: "Correct answer", sameAns: "Your answer is the correct answer.", keyOk: "correct answer", keyMe: "your choice", keyOther: "other answers", keyBoth: "The pink background is your choice, and ✓ marks the correct answer.", keyOkOnly: "✓ marks the correct answer.", keyMeOnly: "The pink background is your choice.",
       matchHow: "Tap an event, then a country at the top of the screen. The pair takes the colour of the country. You can change the pairs until you tap Done.", matchPick: "No pair yet", matchNow: "Choose a country at the top", matchFor: "Event {0}. Choose a country.",
       matchDup: "One country is matched with two events. Each event belongs to a different country.",
+      ukLive: "{0} of {1} people have sent the contract", ukW1: "contract sent", ukW2: "contracts sent", ukW5: "contracts sent", ukNav: "Go to a section of the contract", ukScore: "Score", ukSaid: "Contract sent.", histUk: "contract sent", histUkWait: "Your score and the group summary will appear here after the lecture ends. Below is the contract you sent.",
       histTitle: "My exercises", histNote: "Your answers and questions are saved only on this phone. Results of the whole group appear after the lecture ends.",
       histEmpty: "There are no saved exercises on this phone yet.", histAnswers: "number of answers ", histBack: "← Back to the list", histLoading: "Loading the summary…",
       histWait: "Results of the whole group will be available after the lecture ends.", histNoRes: "The results of this question were not shown.", histAsked: "My questions to the lecturer",
@@ -857,7 +860,7 @@
     }
 
     function live() {
-      var s = S.sess; S.bar = "";
+      var s = S.sess; S.bar = ""; S.ukWant = null;
       if (!s) return noSession();
       var it = S.items[s.cur];
       if (s.phase === "end") return endView();
@@ -867,6 +870,12 @@
       var b = it.block;
       if (it.type === "intro") return strip(b) + '<div class="body">' + holder("intro", "", tx(b, "intro")) + "</div>";
       if (s.phase === "ready") return strip(b) + '<div class="body">' + holder("ready", "", b.mode === "dopasuj" ? tx(b, "lead") : tx(b, "lead")) + "</div>";
+      if (it.type === "umowa") {
+        var g = s.res && s.res[b.id];
+        S.ukWant = { b: b, etap: { open: "otwarte", closed: "zamkniete", results: "wyniki" }[s.phase] || "zamkniete" };
+        var lv = s.live && s.live.k === b.id && s.live.N ? s.live : null;
+        return strip(b, s.phase === "open" && lv ? esc(t("ukLive", lv.n, lv.N)) : s.phase === "results" && g && g.n ? esc(g.n + " " + plural(g.n, "ukW")) : "");
+      }
       if (it.type === "group") {
         var qs = b.questions, done = qs.filter(function (q) { return S.my[q.id]; }).length;
         if (s.phase === "open" && isDone(b.id)) return strip(b, liveRight(b.id)) + '<div class="body">' + guide("saved", true) + '<p class="center">' + t("myProgress", done, qs.length) + '</p><p class="center muted small">' + t("waitOthers") + "</p></div>";
@@ -956,7 +965,7 @@
       var close = function () { d.remove(); };
       var blocksOf = function (e) {
         var L = window.WYKLADY[e.lec]; if (!L) return [];
-        return L.blocks.filter(function (b) { return b.questions.some(function (q) { return e.my && e.my[q.id] && e.my[q.id].length; }); });
+        return L.blocks.filter(function (b) { return b.mode === "umowa" ? !!(e.my && e.my[b.id + "_wybory"]) : b.questions.some(function (q) { return e.my && e.my[q.id] && e.my[q.id].length; }); });
       };
       var list = function () {
         var h = histAll(), keys = Object.keys(h).sort(function (a, b) { return h[b].at - h[a].at; });
@@ -966,7 +975,8 @@
           return '<section class="hsec"><p class="hdate">' + esc(fmtDate(e.at)) + '</p><h3 class="hlec">' + esc(tx(L, "title")) + "</h3>" +
             bl.map(function (b) {
               var n = b.questions.length, a = b.questions.filter(function (q) { return e.my[q.id] && e.my[q.id].length; }).length;
-              return '<button class="hrow" data-hk="' + esc(k) + '" data-hb="' + esc(b.id) + '"><span class="hrt">' + esc(tx(b, "title")) + '</span><span class="hrs">' + n + " " + plural(n, "qWord") + " · " + a + " " + plural(a, "aWord") + '</span><span class="hra" aria-hidden="true">›</span></button>';
+              var sub = b.mode === "umowa" ? t("histUk") : n + " " + plural(n, "qWord") + " · " + a + " " + plural(a, "aWord");
+              return '<button class="hrow" data-hk="' + esc(k) + '" data-hb="' + esc(b.id) + '"><span class="hrt">' + esc(tx(b, "title")) + '</span><span class="hrs">' + esc(sub) + '</span><span class="hra" aria-hidden="true">›</span></button>';
             }).join("") + "</section>";
         }).join("");
         d.innerHTML = '<div class="sheet long" role="dialog" aria-modal="true" aria-labelledby="hs-t"><div class="hhead"><h2 id="hs-t">' + t("histTitle") + '</h2><button class="btn ghost small" id="hsclose">' + t("close") + "</button></div>" +
@@ -982,6 +992,15 @@
         openQ = openQ || {};
         var draw = function (a) {
           var res = (a && a.res) || {};
+          if (b.mode === "umowa") {
+            d.innerHTML = '<div class="sheet long ukhsheet" role="dialog" aria-modal="true" aria-labelledby="hs-t"><button class="linkbtn" id="hsback">' + t("histBack") + '</button><p class="hdate">' + esc(tx(L, "title")) + " · " + esc(fmtDate(e.at)) + '</p><h2 id="hs-t">' + esc(tx(b, "title")) + "</h2>" +
+              (a && res[b.id] ? "" : '<div class="note yel">' + t("histUkWait") + "</div>") + '<div id="hsuk"></div></div>';
+            d.querySelector("#hsback").onclick = list;
+            var hel = ukHost(); d.querySelector("#hsuk").appendChild(hel);
+            ukMount(hel, { tryb: "aplikacja", etap: a && res[b.id] ? "wyniki" : "zamkniete", jasny: true, jezyk: S.ukLang || UL, klucz: ukStoreKey(e.code, e.run), ziarno: be.uid(),
+              wyslane: { wybory: e.my[b.id + "_wybory"], flagi: e.my[b.id + "_flagi"] || [] }, grupa: res[b.id], kluczUrl: "umowa-klucz.js" });
+            return;
+          }
           d.innerHTML = '<div class="sheet long" role="dialog" aria-modal="true" aria-labelledby="hs-t"><button class="linkbtn" id="hsback">' + t("histBack") + '</button><p class="hdate">' + esc(tx(L, "title")) + " · " + esc(fmtDate(e.at)) + '</p><h2 id="hs-t">' + esc(tx(b, "title")) + "</h2>" +
             sumCard(b.questions, e.my || {}) + (a ? '<p class="small muted">' + t("tapForAll") + "</p>" : '<div class="note yel">' + t("histWait") + "</div>") +
             b.questions.map(function (q, i) { return qCard(q, i, res[q.id], (e.my || {})[q.id], openQ[q.id]); }).join("") + "</div>";
@@ -1006,7 +1025,7 @@
     }
 
     function endView() {
-      var n = Object.keys(S.my || {}).length;
+      var n = Object.keys(S.my || {}).filter(function (k) { return !/_flagi$/.test(k); }).length;
       var hk = code + ":" + S.run, has = !PREVIEW && histAll()[hk];
       return hero(S.lec.image, t("endEy"), t("thanks"), true) + '<div class="body">' + guide("end") + (n ? '<p class="center">' + t("endCount") + "<b>" + n + "</b>.</p>" : "") +
         (has ? '<button class="btn" id="histopen" data-h="' + esc(hk) + '">' + t("histOpen") + "</button>" : "") + "</div>";
@@ -1032,11 +1051,84 @@
       var bar = prim || askB ? '<div class="askbar">' + (S.askMsg ? '<p class="askmsg">' + esc(S.askMsg) + "</p>" : "") + '<div class="abrow">' + prim + askB + "</div></div>" : "";
       var ph = s.phase || "lobby";
       var me = PREVIEW ? "" : '<div class="mebar">' + avImg(S.me) + "<b>" + esc(S.me.nick) + '</b><span class="phpill ' + ph + '" role="status">' + esc(phWord(ph)) + '</span><button id="mebtn">' + t("myProfile") + "</button></div>";
-      $app.innerHTML = '<div class="st' + (bar ? " hasbar" : "") + '">' + demoBadge() + me + (shown ? '<div class="shownwrap">' + shown + "</div>" : "") + html + "</div>" + bar;
+      var head = demoBadge() + me + (shown ? '<div class="shownwrap">' + shown + "</div>" : "") + html, uk = S.ukWant, ukK = uk ? ukKey(uk) : null;
+      var slot = uk && document.getElementById("ukslot");
+      if (uk && slot && S.ukEl && S.ukK === ukK && S.ukEl.parentNode === slot) {
+        /* ta sama umowa na ekranie: zmieniamy tylko paski wokół niej, żeby nie zamknąć listy wariantów ani pola notatki */
+        var st0 = slot.parentNode;
+        Array.prototype.slice.call(st0.children).forEach(function (c) { if (c !== slot) st0.removeChild(c); });
+        var tmp = document.createElement("div"); tmp.innerHTML = head;
+        while (tmp.firstChild) st0.insertBefore(tmp.firstChild, slot);
+        var ob = $app.querySelector(".askbar"); if (ob) ob.parentNode.removeChild(ob);
+        if (bar) $app.insertAdjacentHTML("beforeend", bar);
+        sendAck(); bind(); return;
+      }
+      $app.innerHTML = '<div class="st' + (bar ? " hasbar" : "") + '">' + head + (uk ? '<div id="ukslot"></div>' : "") + "</div>" + bar;
+      if (uk) attachUk(uk, ukK);
       sendAck();
       var rk = stepKey(S.sess); if (rk && rk === S.rStep) window.scrollTo(0, y); else window.scrollTo(0, 0); S.rStep = rk;
       bind();
       if (fq) { var fe = $app.querySelector(fq); if (fe) try { fe.focus({ preventScroll: true }); } catch (e) {} }
+    }
+
+    /* ---------- gra „umowa”: moduł UmowaReels z umowa.js ---------- */
+    function ukSent(b) { var w = S.my[b.id + "_wybory"], f = S.my[b.id + "_flagi"]; return w && f ? { wybory: w, flagi: f } : undefined; }
+    function ukKey(uk) {
+      var s = S.sess || {}, g = s.res && s.res[uk.b.id];
+      return [code, S.run, uk.b.id, uk.etap, s.openSeq || 0, uk.etap === "wyniki" && g ? [g.n, g.mediana, g.max, (g.ranking || []).length].join(",") : "", ukSent(uk.b) ? 1 : 0].join("|");
+    }
+    function ukStoreKey(c, run) { return PREVIEW ? "nz:umowa:podglad:" + c + ":" + run : "nz:umowa:" + c + ":" + run + ":" + be.uid(); }
+    function ukHost() {
+      var el = document.createElement("div"); el.className = "ukhost";
+      el.addEventListener("click", function (e) {
+        var lb = e.target.closest("[data-lang]"); if (lb) S.ukLang = lb.getAttribute("data-lang");
+        var nb = e.target.closest("[data-ukh]"); if (nb) ukJump(el, nb.getAttribute("data-ukh"));
+      });
+      if (window.MutationObserver) new MutationObserver(function () { ukNav(el); }).observe(el, { childList: true });
+      return el;
+    }
+    function ukNav(el) {
+      var bar = el.querySelector(".uk-bar"); if (!bar || bar.querySelector(".uknav")) return;
+      var hs = el.querySelectorAll(".uk-sheet .uk-h3"), res = el.querySelector(".uk-res");
+      var btns = (res ? '<button type="button" class="ukres" data-ukh="res">' + esc(t("ukScore")) + "</button>" : "") +
+        Array.prototype.map.call(hs, function (h, i) { var a = h.firstChild ? h.firstChild.textContent : "§ " + (i + 1), sm = h.querySelector("small"); return '<button type="button" data-ukh="' + i + '" aria-label="' + esc(a + (sm ? ", " + sm.textContent : "")) + '">' + esc(a) + "</button>"; }).join("");
+      bar.insertAdjacentHTML("beforeend", '<nav class="uknav" aria-label="' + esc(t("ukNav")) + '">' + btns + "</nav>");
+    }
+    function ukJump(el, k) {
+      var tg = k === "res" ? el.querySelector(".uk-res") : el.querySelectorAll(".uk-sheet .uk-h3")[+k], bar = el.querySelector(".uk-bar");
+      if (!tg) return;
+      var sc = el.closest(".sheet"), off = (bar ? bar.getBoundingClientRect().height : 0) + (sc ? 8 : 64);
+      if (sc) sc.scrollTop += tg.getBoundingClientRect().top - sc.getBoundingClientRect().top - off;
+      else window.scrollTo(0, window.scrollY + tg.getBoundingClientRect().top - off);
+      tg.setAttribute("tabindex", "-1"); try { tg.focus({ preventScroll: true }); } catch (er) {}
+    }
+    function ukMount(el, o) {
+      if (!window.UmowaReels) { el.innerHTML = '<p class="body">' + esc(t("connErr")) + "</p>"; return; }
+      window.UmowaReels.mount(el, o); ukNav(el);
+    }
+    function attachUk(uk, k) {
+      var slot = document.getElementById("ukslot"), b = uk.b, fresh = !S.ukEl || S.ukK !== k;
+      if (!S.ukEl) S.ukEl = ukHost();
+      slot.appendChild(S.ukEl);
+      if (!fresh) return;
+      S.ukK = k;
+      var g = S.sess.res && S.sess.res[b.id];
+      ukMount(S.ukEl, {
+        tryb: "aplikacja", etap: uk.etap, jasny: true, jezyk: S.ukLang || UL,
+        klucz: ukStoreKey(code, S.run), ziarno: PREVIEW ? "podglad" : be.uid(),
+        wyslane: ukSent(b), grupa: uk.etap === "wyniki" ? g : undefined, kluczUrl: "umowa-klucz.js",
+        onWyslij: function (odp) {
+          if (PREVIEW) return Promise.reject(new Error("podglad"));
+          return Promise.all([
+            be.answer(code, { qid: b.id + "_wybory", blk: b.id, choice: odp.wybory }),
+            be.answer(code, { qid: b.id + "_flagi", blk: b.id, choice: odp.flagi })
+          ]).then(function () {
+            S.my[b.id + "_wybory"] = odp.wybory; S.my[b.id + "_flagi"] = odp.flagi; store.set(myKey(), S.my);
+            if (S.ukWant && S.ukWant.b === b) S.ukK = ukKey(S.ukWant);
+            histRec(); say(t("ukSaid"));
+          });
+        }
+      });
     }
 
     function stepKey(s) { return s ? [s.phase, s.cur, s.openSeq || 0].join(":") : ""; }
@@ -1240,6 +1332,7 @@
       document.body.classList.add("haspv");
     }
     function start(code) {
+      ukLoadKey();
       P.code = code; preview(code); try { sessionStorage.setItem("nz:hostcode", code); } catch (e) {}
       [P.unS, P.unP, P.unA, P.unK].forEach(function (u) { if (u) u(); });
       P.acks = {}; if (be.watchAcks) P.unK = be.watchAcks(code, function (a) { P.acks = a || {}; render(); });
@@ -1255,7 +1348,7 @@
     }
 
     function watchAnswersFor(it) {
-      var key = !it || it.type === "intro" ? null : it.type === "group" ? "blk:" + it.block.id : "qid:" + it.q.id;
+      var key = !it || it.type === "intro" ? null : it.type === "q" ? "qid:" + it.q.id : "blk:" + it.block.id;
       if (key === P.aKey) return;
       if (P.unA) { P.unA(); P.unA = null; }
       P.aKey = key; P.answers = [];
@@ -1281,6 +1374,13 @@
     function nPlayers() { var o = {}; Object.keys(P.players).forEach(function (k) { o[P.players[k].pid || k] = 1; }); return Object.keys(o).length; }
     function openPatch(it) {
       var qs = qsOf(it), m = {};
+      if (it.type === "umowa") {
+        var all = [], W = window.UmowaReels, nmax = W ? Math.max(W.FIX_IDS.length, 4) : 22, kw = it.block.id + "_wybory", kf = it.block.id + "_flagi";
+        for (var j = 0; j < nmax; j++) all.push(j);
+        m[kw] = all; m[kf] = all;
+        P.livePushed = { k: it.block.id, n: 0, N: nPlayers() }; P.liveAt = Date.now();
+        return { phase: "open", openSeq: Date.now(), live: P.livePushed, open: it.block.id, openBlk: it.block.id, openQs: m, openMulti: [], openFree: [kw, kf] };
+      }
       qs.forEach(function (q) { m[q.id] = tx(q, "options").map(function (o, i) { return i; }); });
       var oid = it.type === "group" ? it.block.id : it.q.id;
       P.livePushed = { k: oid, n: 0, N: nPlayers() }; P.liveAt = Date.now();
@@ -1291,6 +1391,11 @@
     function showResults() {
       if (!P.aReady || !P.pReady) { alertBox("Dane jeszcze się wczytują. Spróbuj za chwilę."); return; }
       var it = P.items[P.sess.cur], qs = qsOf(it), patch = { phase: "results", open: null, openQs: {}, openMulti: [] };
+      if (it.type === "umowa") {
+        var st = ukStats(it.block);
+        if (!st) { alertBox("Wczytuję klucz umowy. Spróbuj za chwilę."); ukLoadKey(); return; }
+        patch["res." + it.block.id] = st; upd(patch); return;
+      }
       qs.forEach(function (q) {
         var r = countAnswers(q, P.answers, P.players), dims = profOf(P.lec);
         if (dims.length) { r.by = {}; dims.forEach(function (d) {
@@ -1302,6 +1407,80 @@
         patch["res." + q.id] = r;
       });
       upd(patch);
+    }
+
+    /* ---------- gra „umowa” w panelu ---------- */
+    function ukLoadKey() { if (window.UmowaReels && !P.ukKeyAsked) { P.ukKeyAsked = true; window.UmowaReels.wczytajKlucz("umowa-klucz.js", function (k) { P.ukKeyAsked = !!k; render(); }); } }
+    function ukMin() {
+      var K = window.UmowaReelsKlucz, W = window.UmowaReels; if (!K || !W) return -3;
+      var neg = W.PICK_IDS.map(function (id) { return Math.min.apply(null, K.PT[id]); }).filter(function (x) { return x < 0; }).sort(function (a, b) { return a - b; }).slice(0, W.limitZmian);
+      return neg.reduce(function (a, b) { return a + b; }, 0);
+    }
+    function ukPairs(b) {
+      var by = {};
+      P.answers.forEach(function (a) {
+        if (a.blk !== b.id) return;
+        var u = by[a.uid] = by[a.uid] || { uid: a.uid };
+        if (a.qid === b.id + "_wybory") u.wybory = a.choice; else if (a.qid === b.id + "_flagi") u.flagi = a.choice;
+      });
+      return Object.keys(by).map(function (k) { return by[k]; });
+    }
+    function ukStats(b) {
+      var W = window.UmowaReels; if (!W) return null;
+      var pairs = ukPairs(b), st = W.statystyki(pairs); if (!st) return null;
+      st.minimum = ukMin(); st.zmienione = 0; st.oflagowane = 0;
+      Object.keys(st.zmiany).forEach(function (k) { st.zmienione += st.zmiany[k]; });
+      Object.keys(st.flagi).forEach(function (k) { st.oflagowane += st.flagi[k]; });
+      if (P.ukRank) {
+        st.ranking = pairs.map(function (x) { var w = W.wynik(x.wybory, x.flagi), pl = P.players[x.uid]; return w && pl ? { nick: pl.nick, punkty: w.punkty } : null; })
+          .filter(Boolean).sort(function (a, c) { return c.punkty - a.punkty || (a.nick < c.nick ? -1 : 1); }).slice(0, 10);
+      }
+      return st;
+    }
+    function ukTexts() {
+      if (P.ukTx) return P.ukTx;
+      var o = {}, W = window.UmowaReels; if (!W) return o;
+      var d = document.createElement("div"); d.style.display = "none"; d.setAttribute("aria-hidden", "true"); document.body.appendChild(d);
+      try { W.mount(d, { tryb: "aplikacja", etap: "zamkniete", klucz: "nz:umowa:panel-teksty", ziarno: "panel", jezyk: "pl" }); } catch (e) { console.error(e); }
+      d.querySelectorAll(".uk-cl[data-f]").forEach(function (c) { var pp = c.querySelector("p"); o[c.getAttribute("data-f")] = pp ? pp.textContent.replace(/^\d+\.\s*/, "") : ""; });
+      document.body.removeChild(d);
+      return (P.ukTx = o);
+    }
+    function num(x) { return x == null ? "–" : String(x).replace(".", ",").replace(/^-/, "\u2212"); }
+    function ukHist(st) {
+      var lo = Math.min(st.minimum, st.min == null ? 0 : st.min), hi = st.maksimum || 30, mx = 0, cols = "";
+      for (var v = lo; v <= hi; v++) mx = Math.max(mx, st.rozklad[v] || st.rozklad[String(v)] || 0);
+      for (var x = lo; x <= hi; x++) {
+        var c = st.rozklad[x] || st.rozklad[String(x)] || 0, isMed = st.mediana != null && Math.floor(st.mediana) === x;
+        cols += '<div class="ukc' + (isMed ? " med" : "") + '">' + (c ? "<em>" + c + "</em>" : "") + '<i style="height:' + (mx ? Math.max(c ? 4 : 0, Math.round(130 * c / mx)) : 0) + 'px"></i><span>' + (x % 3 === 0 ? num(x) : "") + "</span></div>";
+      }
+      return '<figure class="ukhist" role="img" aria-label="Rozkład punktów od ' + num(lo) + " do " + num(hi) + ", mediana " + num(st.mediana) + ' pkt"><div class="ukcols">' + cols + "</div>" +
+        '<figcaption class="small muted">Słupek to liczba osób z danym wynikiem. Ciemniejszy słupek to mediana.</figcaption></figure>';
+    }
+    function ukStatsHtml(st, N) {
+      var W = window.UmowaReels, K = window.UmowaReelsKlucz, tx0 = ukTexts(), n = st.n || 0;
+      var p = function (c) { return n ? Math.round(100 * c / n) + " %" : "–"; };
+      var short = function (tt) { var w = (tt || "").split(/\s+/); return w.slice(0, 9).join(" ") + (w.length > 9 ? "…" : ""); };
+      var rowsZ = W.PICK_IDS.map(function (id) { return "<tr><td>" + esc(W.ref(id)) + "</td><td>" + esc(W.P[id].t) + '</td><td class="num">' + p(st.zmiany[id] || 0) + "</td></tr>"; }).join("");
+      var fl = W.FIX_IDS.slice().sort(function (a, b) { return (st.flagi[b] || 0) - (st.flagi[a] || 0); });
+      var rowsF = fl.map(function (id) { return "<tr><td>" + esc(W.ref(id)) + "</td><td>" + esc(short(tx0[id])) + '</td><td class="num">' + (K && K.FW[id] ? K.FW[id] + " pkt" : "0 pkt") + '</td><td class="num">' + p(st.flagi[id] || 0) + "</td></tr>"; }).join("");
+      return ukHist(st) +
+        '<div class="uktabs"><section><h2 class="uktt">Pola do negocjacji</h2><table class="uktab"><thead><tr><th>Paragraf</th><th>Pole</th><th class="num">Zmieniło</th></tr></thead><tbody>' + rowsZ + "</tbody></table></section>" +
+        '<section><h2 class="uktt">Zapisy stałe z flagą</h2><table class="uktab"><thead><tr><th>Paragraf</th><th>Zapis</th><th class="num">Waga</th><th class="num">Flaga</th></tr></thead><tbody>' + rowsF + "</tbody></table></section></div>" +
+        (st.ranking && st.ranking.length ? '<section class="ukrank"><h2 class="uktt">Ranking dziesiątki na telefonach</h2><ol>' + st.ranking.map(function (r) { return "<li><span>" + esc(r.nick) + "</span><b>" + num(r.punkty) + " pkt</b></li>"; }).join("") + "</ol></section>" : "");
+    }
+    function ukView(b, ph, N) {
+      var W = window.UmowaReels, who = answered(P.items[P.sess.cur]);
+      if (!W) return pcard("UMOWA", "Brak pliku umowa.js", "Wgraj umowa.js, umowa.css i umowa-klucz.js do repozytorium.");
+      if (ph === "ready") return pcard("START", "Umowa jeszcze zamknięta", "Telefony pokazują: Zaczynamy grę. Patrz na telefon.") + '<p class="lead">' + esc(tx(b, "lead") || "") + "</p>";
+      if (ph === "pause") return pcard("PAUZA", "Telefony czekają", "Gdy dojdziesz do slajdu z umową, otwórz głosowanie.");
+      var st = ph === "results" && P.sess.res && P.sess.res[b.id] ? P.sess.res[b.id] : (P.live || ph === "results") ? ukStats(b) : null;
+      if (!window.UmowaReelsKlucz) ukLoadKey();
+      var head = ph === "open" ? pcard("GŁOSOWANIE", who + " z " + N + " osób wysłało umowę", "Każdy wysyła umowę raz. Najwyżej " + W.limitZmian + " zmian i " + W.limitFlag + " flagi.")
+        : ph === "closed" ? pcard("ZAMKNIĘTE", who + " " + (who === 1 ? "wysłana umowa" : who % 10 >= 2 && who % 10 <= 4 && (who % 100 < 12 || who % 100 > 14) ? "wysłane umowy" : "wysłanych umów"), "Bilans nie jest jeszcze pokazany na telefonach.")
+        : st ? pcard("WYNIKI · " + st.n + " z " + N + " osób wysłało umowę", "Mediana " + num(st.mediana) + " pkt", "Skala od " + num(st.minimum) + " do " + num(st.maksimum) + " pkt. Najniższy wynik " + num(st.min) + " pkt, najwyższy " + num(st.max) + " pkt." + (st.n ? " Średnia liczba zmian " + num(Math.round(10 * st.zmienione / st.n) / 10) + " z " + W.limitZmian + ", średnia liczba flag " + num(Math.round(10 * st.oflagowane / st.n) / 10) + " z " + W.limitFlag + "." : "") + (st.odrzucone ? " Pominięte niepełne odpowiedzi " + st.odrzucone + "." : ""))
+        : pcard("WYNIKI", "Wczytuję klucz umowy…", "");
+      return head + (st && st.n ? ukStatsHtml(st, N) : st ? '<p class="muted">Nikt jeszcze nie wysłał umowy.</p>' : "");
     }
 
     function qrHtml() { return '<div class="qrbox"><div id="qr"></div><p class="url">' + esc(sessionUrl(P.code).replace(/^https?:\/\//, "")) + '</p><p class="small muted">albo kod <b>' + esc(P.code) + "</b></p></div>"; }
@@ -1366,7 +1545,11 @@
       var s = P.sess, it = P.items[s.cur], N = nPlayers(), ph = s.phase;
       if (ph === "end") {
         var qs = allQuestions(P.lec), res = s.res || {};
-        return axis(ph) + pcard("KONIEC", "Sesja zakończona", "Studenci widzą podsumowanie w Mój profil, w Moje ćwiczenia.") + '<div class="grid9">' + qs.filter(function (q) { return res[q.id]; }).map(function (q) {
+        var ukc = P.lec.blocks.filter(function (b) { return b.mode === "umowa" && res[b.id]; }).map(function (b) {
+          var r = res[b.id];
+          return '<div class="cell"><p class="t">' + esc(tx(b, "title")) + '</p><p class="pbig2">Mediana ' + num(r.mediana) + " pkt</p><p class=\"small muted\">Wysłane umowy " + r.n + ". Najwyższy wynik " + num(r.max) + " pkt.</p></div>";
+        }).join("");
+        return axis(ph) + pcard("KONIEC", "Sesja zakończona", "Studenci widzą podsumowanie w Mój profil, w Moje ćwiczenia.") + '<div class="grid9">' + ukc + qs.filter(function (q) { return res[q.id]; }).map(function (q) {
           return '<div class="cell"><p class="t">' + esc(tx(q, "sub") ? tx(q, "sub") + " · " : "") + esc(tx(q, "text")) + "</p>" + optRows(q, res[q.id].c, res[q.id].n, null, true) + "</div>";
         }).join("") + "</div>";
       }
@@ -1377,6 +1560,7 @@
       }
       var b = it.block;
       if (it.type === "intro") return axis(ph) + pcard("WSTĘP DO GRY", esc(tx(b, "title")), "Telefony pokazują wstęp. Dalej od razu otworzy głosowanie.") + '<p class="lead">' + esc(tx(b, "intro") || tx(b, "lead") || "") + '</p><img class="big-img" src="' + esc(b.image) + '" alt="">';
+      if (it.type === "umowa") return axis(ph) + '<p class="eyebrow">' + esc(tx(P.lec, "title")) + "</p><h1>" + esc(tx(b, "title")) + "</h1>" + ukView(b, ph, N);
       var show = ph === "results" || P.live;
       var card = function (n) {
         if (ph === "ready") return pcard("START", "Głosowanie jeszcze zamknięte", "Telefony pokazują: Zaczynamy grę. Patrz na telefon.");
@@ -1433,12 +1617,13 @@
       var btn = function (id, cls) { var a = acts[id]; return '<button id="' + id + '" class="' + cls + '"' + (a.dis ? " disabled" : "") + ">" + esc(a.label) + "</button>"; };
       var order = ["open", "res", "next", "pause", "close", "prev"].filter(function (k) { return k !== rec; });
       var sy = syncInfo(), warn = sy.n && sy.seen < Math.ceil(0.9 * sy.n);
-      var sync = '<div class="sync' + (warn ? " warn" : "") + '" role="status"><span><b>' + sy.seen + "</b> z " + sy.n + " telefonów " + (warn ? "dochodzi do tego kroku" : "widzi ten krok") + "</span>" + (canVote && (ph === "open" || ph === "closed" || ph === "results") ? "<span><b>" + answered(it) + "</b> odpowiedzi</span>" : "") + "</div>";
+      var sync = '<div class="sync' + (warn ? " warn" : "") + '" role="status"><span><b>' + sy.seen + "</b> z " + sy.n + " telefonów " + (warn ? "dochodzi do tego kroku" : "widzi ten krok") + "</span>" + (canVote && (ph === "open" || ph === "closed" || ph === "results") ? "<span><b>" + answered(it) + "</b> " + (it.type === "umowa" ? "wysłanych umów" : "odpowiedzi") + "</span>" : "") + "</div>";
       return '<div class="ctrl"><div class="row">' + (rec ? btn(rec, "prim") : "") + order.map(function (k) { return btn(k, "sec"); }).join("") + "</div>" +
         '<div class="row sub">' + sync + '<p class="hint">' + esc(stepHint(it, ph)) + "</p>" + (ph === "results" && splitDims().length ? '<div class="splitbar"><span>Podział</span>' +
           ['<button data-split="" class="' + (!s.split ? "on" : "") + '">Bez podziału</button>'].concat(splitDims().map(function (d) {
             return '<button data-split="' + esc(d.id) + '" class="' + (s.split === d.id ? "on" : "") + '">' + esc(tx(d, "label") || tx(d, "text")) + "</button>";
           })).join("") + "</div>" : "") +
+        (it.type === "umowa" ? '<label><input type="checkbox" id="ukrank"' + (P.ukRank ? " checked" : "") + "> ranking dziesiątki na telefonach</label>" : "") +
         '<label><input type="checkbox" id="live"' + (P.live ? " checked" : "") + "> wyniki na bieżąco</label></div></div>";
     }
 
@@ -1446,6 +1631,10 @@
       if (!it) return "";
       var b = it.block, qs = b.questions;
       if (it.type === "intro") return "Wstęp do gry „" + tx(b, "title") + "”. Studenci czytają go na telefonach. Gdy skończysz go omawiać, kliknij Dalej. Głosowanie otworzy się od razu.";
+      if (it.type === "umowa") {
+        var stU = ph === "ready" || ph === "pause" ? "Teraz kliknij Otwórz głosowanie." : ph === "open" ? "Gdy większość wyśle umowę, kliknij Zamknij i pokaż wyniki." : ph === "closed" ? "Teraz kliknij Pokaż wyniki." : ph === "results" ? "Telefony pokazują bilans i podsumowanie. Ranking włączasz polem obok. Kliknij Dalej albo Pauza, gdy skończysz." : "";
+        return "W tej grze każdy wysyła całą umowę raz, więc wyniki pokazujesz raz, po całej grze. " + stU;
+      }
       var grp = it.type === "group", idx = grp ? 0 : qs.indexOf(it.q) + 1, last = grp || idx === qs.length;
       var kind = grp ? (b.mode === "dopasuj" ? "W tej grze studenci łączą wszystkie pary naraz, więc wyniki pokazujesz raz, po całej grze." : "W tej grze wszystkie pytania (" + qs.length + ") są otwarte naraz, więc wyniki pokazujesz raz, po całej grze.")
         : qs.length === 1 ? "W tej grze jest jedno pytanie." : "Pytanie " + idx + " z " + qs.length + ". W tej grze pytania idą po kolei, więc wyniki pokazujesz po każdym pytaniu.";
@@ -1456,7 +1645,9 @@
       return kind + " " + step;
     }
     function blockStats(b) {
-      var res = (P.sess && P.sess.res) || {}, n = b.questions.length, shown = b.questions.filter(function (q) { return res[q.id]; }).length;
+      var res = (P.sess && P.sess.res) || {};
+      if (b.mode === "umowa") return { n: 1, shown: res[b.id] ? 1 : 0 };
+      var n = b.questions.length, shown = b.questions.filter(function (q) { return res[q.id]; }).length;
       return { n: n, shown: shown };
     }
     function firstIndexOf(b) {
@@ -1477,8 +1668,8 @@
         var sel = P.gSel === b.id;
         return '<div role="button" tabindex="0" class="tile' + (sel ? " sel" : "") + (curB === b ? " cur" : "") + (done ? " done" : "") + '" data-tile="' + esc(b.id) + '">' +
           '<img src="' + esc(b.image) + '" alt=""><span class="tn">Gra ' + (k + 1) + "</span><b>" + esc(tx(b, "title")) + "</b>" +
-          '<span class="ts">' + st.n + (st.n === 1 ? " pytanie" : st.n < 5 ? " pytania" : " pytań") + (b.mode === "razem" ? " naraz" : b.mode === "dopasuj" ? " do dopasowania" : " po kolei") +
-          (st.shown ? " · pokazane " + st.shown + " z " + st.n : "") + (curB === b ? " · teraz" : "") + "</span>" +
+          '<span class="ts">' + (b.mode === "umowa" ? "Umowa do negocjacji" + (st.shown ? " · wyniki pokazane" : "") : st.n + (st.n === 1 ? " pytanie" : st.n < 5 ? " pytania" : " pytań") + (b.mode === "razem" ? " naraz" : b.mode === "dopasuj" ? " do dopasowania" : " po kolei") +
+          (st.shown ? " · pokazane " + st.shown + " z " + st.n : "")) + (curB === b ? " · teraz" : "") + "</span>" +
           (sel ? '<button class="gstart" data-gstart="1">Zacznij tę grę</button>' : "") + "</div>";
       }).join("");
       return '<div class="games' + (inline ? " inline" : "") + '">' + (inline ? "" : '<div class="gh2"><h2>Gry na tym wykładzie</h2><button id="gclose">Zamknij</button></div>') +
@@ -1582,8 +1773,8 @@
         if (open) {
           html += '<div class="sgl">' + P.items.map(function (it, i) {
             if (it.block !== b) return "";
-            var qs = qsOf(it), shown = it.type === "intro" ? i < s.cur : qs.every(function (q) { return res[q.id]; });
-            var label = it.type === "intro" ? "Wstęp do gry" : it.type === "group" ? (it.block.mode === "dopasuj" ? "Dopasowanie, " + qs.length + " pary naraz" : "Wszystkie " + qs.length + (qs.length >= 2 && qs.length <= 4 ? " pytania" : " pytań") + " naraz") : (tx(it.q, "sub") || tx(it.q, "text"));
+            var qs = qsOf(it), shown = it.type === "intro" ? i < s.cur : it.type === "umowa" ? !!res[b.id] : qs.every(function (q) { return res[q.id]; });
+            var label = it.type === "intro" ? "Wstęp do gry" : it.type === "umowa" ? "Umowa, wysyłana raz" : it.type === "group" ? (it.block.mode === "dopasuj" ? "Dopasowanie, " + qs.length + " pary naraz" : "Wszystkie " + qs.length + (qs.length >= 2 && qs.length <= 4 ? " pytania" : " pytań") + " naraz") : (tx(it.q, "sub") || tx(it.q, "text"));
             return '<button class="sq' + (i === s.cur ? " cur" : "") + (shown ? " shown" : "") + '" data-go="' + i + '"><span class="dot"></span><span>' + esc(label.length > 56 ? label.slice(0, 54) + "…" : label) + "</span></button>";
           }).join("") + "</div>";
         }
@@ -1691,6 +1882,12 @@
       $app.querySelectorAll("[data-split]").forEach(function (x) { x.onclick = function () { var v = x.getAttribute("data-split"); upd({ split: v || null }); }; });
       on("back", function () { preview(null); try { sessionStorage.removeItem("nz:hostcode"); } catch (e) {} [P.unS, P.unP, P.unA, P.unQ, P.unK].forEach(function (u) { if (u) u(); }); P.aKey = null; P.sess = null; setup(); });
       var lv = document.getElementById("live"); if (lv) lv.onchange = function () { P.live = lv.checked; render(); };
+      var ur = document.getElementById("ukrank"); if (ur) ur.onchange = function () {
+        P.ukRank = ur.checked;
+        var it = P.items[P.sess.cur];
+        if (it && it.type === "umowa" && P.sess.phase === "results") { var st = ukStats(it.block); if (st) { var pt = {}; pt["res." + it.block.id] = st; upd(pt); } }
+        render();
+      };
       var nk = document.getElementById("nicks"); if (nk) nk.onchange = function () { P.showNicks = nk.checked; render(); };
       $app.querySelectorAll("[data-blk]").forEach(function (x) { x.onclick = function () {
         var b = P.lec.blocks.filter(function (y) { return y.id === x.getAttribute("data-blk"); })[0];

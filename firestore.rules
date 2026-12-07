@@ -1,5 +1,5 @@
 rules_version = '2';
-// Reguły bazy dla aplikacji „Wykład na żywo”. Wersja z 4 grudnia 2026, wieczór (podsumowania sesji).
+// Reguły bazy dla aplikacji „Wykład na żywo”. Wersja z 5 grudnia 2026 (gra „umowa”).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -116,10 +116,16 @@ service cloud.firestore {
           && request.resource.data.qid in sess().openQs
           && request.resource.data.blk == sess().openBlk
           && request.resource.data.choice is list
-          && request.resource.data.choice.size() >= 1
           && request.resource.data.choice.hasOnly(sess().openQs[request.resource.data.qid])
-          && request.resource.data.choice.toSet().size() == request.resource.data.choice.size()
-          && (request.resource.data.choice.size() == 1 || request.resource.data.qid in sess().openMulti);
+          && (
+            // gra „umowa”: lista wyborów (12 liczb, mogą się powtarzać) albo lista flag (od 0 do 4 liczb)
+            (request.resource.data.qid in sess().get('openFree', [])
+              && request.resource.data.choice.size() <= 12)
+            // zwykłe pytania: co najmniej jedna odpowiedź, bez powtórzeń, kilka tylko w pytaniu wielokrotnego wyboru
+            || (request.resource.data.choice.size() >= 1
+              && request.resource.data.choice.toSet().size() == request.resource.data.choice.size()
+              && (request.resource.data.choice.size() == 1 || request.resource.data.qid in sess().openMulti))
+          );
       }
     }
   }

@@ -547,3 +547,35 @@ html.preview .body{padding-bottom:30px}
 .hcl{display:flex;flex-wrap:wrap;gap:8px}
 .hcl .lb:not(.big){background-color:#fff}
 .hcl .lb.n{background:#F1EFE7}
+
+/* ===== Gra „umowa” w aplikacji (5 grudnia 2026). Wygląd samej umowy jest w umowa.css. ===== */
+#ukslot{padding:6px 10px 130px;box-sizing:border-box}
+#ukslot .uk-bar{top:56px;z-index:5}
+html.preview #ukslot .uk-bar{top:0}
+.uknav{display:flex;gap:6px;overflow-x:auto;max-width:860px;margin:8px auto 0;padding:2px 0 4px;scrollbar-width:thin}
+.uknav button{flex:none;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid #6B6B66;background:transparent;color:#fff;font:700 14px Arial,Helvetica,sans-serif;cursor:pointer;white-space:nowrap}
+.uknav button.ukres{background:#FFD84D;border-color:#FFD84D;color:#000}
+.uknav button:focus-visible{outline:3px solid #FFD84D;outline-offset:2px}
+.sheet.ukhsheet{padding-bottom:40px}
+.sheet.ukhsheet .uk-bar{top:0}
+/* panel */
+.ukhist{margin:18px 0 8px}
+.ukcols{display:flex;align-items:flex-end;gap:3px;height:160px;border-bottom:2px solid var(--ink)}
+.ukc{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative;height:100%}
+.ukc i{display:block;width:100%;background:#9BB7A0;border-radius:4px 4px 0 0}
+.ukc.med i{background:var(--green)}
+.ukc em{font-style:normal;font-size:12px;font-weight:700;color:var(--ink);margin-bottom:2px}
+.ukc span{position:absolute;bottom:-22px;font-size:12px;color:var(--muted);white-space:nowrap}
+.ukhist figcaption{margin-top:28px}
+.uktabs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:18px}
+@media (max-width:1200px){.uktabs{grid-template-columns:minmax(0,1fr)}}
+.uktt{font-size:15px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px}
+.uktab{width:100%;border-collapse:collapse;font-size:15px}
+.uktab th{text-align:left;font-size:13px;color:var(--muted);border-bottom:2px solid var(--ink);padding:6px 8px}
+.uktab td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+.uktab .num{text-align:right;white-space:nowrap;font-weight:700}
+.uktab td:first-child{white-space:nowrap;color:var(--muted)}
+.ukrank ol{margin:6px 0 0;padding-left:26px;columns:2;font-size:16px}
+.ukrank li{padding:3px 0}
+.ukrank li b{margin-left:8px}
+.pbig2{font-size:24px;font-weight:800;margin:6px 0}
