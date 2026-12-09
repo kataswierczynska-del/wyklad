@@ -26,13 +26,24 @@
       if (b.mode === "umowa") out.push({ type: "umowa", block: b, key: b.id });
       else if (b.mode === "razem" || b.mode === "dopasuj") out.push({ type: "group", block: b, key: b.id });
       else {
-        b.questions.forEach(function (q) { out.push({ type: "q", block: b, q: q, key: q.id }); });
+        /* razem: listy pytań, które w prezentacji są na kolejnych slajdach i otwierają się naraz */
+        var packs = (b.razem || []).map(function (ids) { return b.questions.filter(function (q) { return ids.indexOf(q.id) >= 0; }); }).filter(function (g) { return g.length > 1; });
+        b.questions.forEach(function (q) {
+          var g = packs.filter(function (x) { return x.indexOf(q) >= 0; })[0];
+          if (!g) out.push({ type: "q", block: b, q: q, key: q.id });
+          else if (g[0] === q) out.push({ type: "group", block: b, qs: g, part: true, key: b.id + ":" + q.id });
+        });
       }
     });
     return out;
   }
   Object.keys(window.WYKLADY || {}).forEach(function (k) { (window.WYKLADY[k].blocks || []).forEach(function (b) { b.questions.forEach(function (q) { q.reveal = !!b.reveal; }); }); });
-  function qsOf(it) { return !it ? [] : it.type === "group" ? it.block.questions : it.type === "q" ? [it.q] : []; }
+  function qsOf(it) { return !it ? [] : it.type === "group" ? it.qs || it.block.questions : it.type === "q" ? [it.q] : []; }
+  /* „pytanie 5” albo „pytania 2 do 4” według numeracji w całej grze */
+  function partLabel(it) {
+    var all = it.block.questions, qs = qsOf(it), a = all.indexOf(qs[0]) + 1, z = all.indexOf(qs[qs.length - 1]) + 1;
+    return qs.length > 1 ? "pytania " + a + " do " + z : "pytanie " + a;
+  }
   function allQuestions(lec) { var o = []; lec.blocks.forEach(function (b) { b.questions.forEach(function (q) { o.push(q); }); }); return o; }
 
   /* ---------- zaplecze demo: jedna przeglądarka, wiele kart ---------- */
@@ -97,6 +108,7 @@
         put("nz:q:" + code, all); return Promise.resolve();
       },
       watchAnswers: function (code, field, val, cb) { return sub("nz:a:" + code, function (v) { cb(Object.values(v || {}).filter(function (x) { return x[field] === val; })); }); },
+      allAnswers: function (code) { return Promise.resolve(Object.values(store.get("nz:a:" + code) || {})); },
       mine: function (code) { var all = store.get("nz:a:" + code) || {}, o = {}; Object.values(all).forEach(function (x) { if (x.uid === uid) o[x.qid] = x.choice; }); return Promise.resolve(o); },
       uid: function () { return uid; }
     };
@@ -170,6 +182,9 @@
           watchAcks: function (code, cb) { return F.onSnapshot(F.collection(db, "sessions", code, "acks"), function (qs) { var o = {}; qs.forEach(function (d) { o[d.id] = d.data(); }); cb(o); }, function (e) { console.error(e); }); },
           saveArchive: function (id, data) { data.savedAt = F.serverTimestamp(); return F.setDoc(F.doc(db, "archives", id), data); },
           getArchive: function (id) { return F.getDoc(F.doc(db, "archives", id)).then(function (d) { return d.exists() ? d.data() : null; }); },
+          allAnswers: function (code) {
+            return F.getDocs(F.collection(db, "sessions", code, "answers")).then(function (qs) { var o = []; qs.forEach(function (d) { o.push(d.data()); }); return o; });
+          },
           resetSession: function (code) {
             return Promise.all(["players", "answers", "questions", "acks"].map(function (c) {
               return F.getDocs(F.collection(db, "sessions", code, c)).then(function (qs) {
@@ -588,14 +603,24 @@
     function markDone(k) { S.done = S.done || {}; S.done[k] = (S.sess && S.sess.openSeq) || 1; store.set(doneKey(), S.done); render(); window.scrollTo(0, 0); }
     var myKey = function () { return "nz:my:" + code + ":" + S.run + ":" + be.uid(); };
     var joinedKey = function () { return "nz:joined:" + code + ":" + S.run + ":" + (S.me ? S.me.pid : ""); };
-    function guide(t, big) {
-      var L = (UL === "en" ? GUIDE.linesEn : GUIDE.lines) || {}, pk = POSE[t] || "siedzi";
+    function gLine(t) { var L = (UL === "en" ? GUIDE.linesEn : GUIDE.lines) || {}; return L[t] || t; }
+    function gImg(t) {
+      var pk = POSE[t] || "siedzi";
       if ((t === "results" || t === "reveal") && S.sess && S.sess.cur % 2 === 0) pk = "stoi";
-      var img = GUIDE.poses[pk] || GUIDE.poses.siedzi;
-      return '<div class="guide' + (big ? " big" : "") + '"><p>' + esc(L[t] || t) + '</p><img src="' + esc(img) + '" alt=""></div>';
+      return GUIDE.poses[pk] || GUIDE.poses.siedzi;
     }
-    function holder(t, title, text) {
-      return '<div class="holder">' + (title ? '<p class="eyebrow">' + esc(tx(S.lec, "title")) + "</p><h2>" + esc(title) + "</h2>" : "") + (text ? '<p class="htext">' + esc(text) + "</p>" : "") + guide(t, true) + "</div>";
+    /* przewodniczka mówi jedną rzecz w dymku; stan oczekiwania jest osobnym paskiem obok postaci */
+    function sayBox(t, text, status) {
+      return '<div class="say"><p class="sbub">' + esc(text) + '</p><div class="srow' + (status ? "" : " solo") + '">' +
+        (status ? '<p class="sstat" role="status"><i aria-hidden="true"></i><span>' + esc(status) + "</span></p>" : "") +
+        '<img src="' + esc(gImg(t)) + '" alt=""></div></div>';
+    }
+    function guide(t, big) {
+      if (big) return sayBox(t, gLine(t), "");
+      return '<div class="guide"><p>' + esc(gLine(t)) + '</p><img src="' + esc(gImg(t)) + '" alt=""></div>';
+    }
+    function holder(t, title, text, status) {
+      return '<div class="holder">' + (title ? "<h2>" + esc(title) + "</h2>" : "") + sayBox(t, text || gLine(t), text ? gLine(t) : status || "") + "</div>";
     }
 
     function hero(img, eyebrow, title, tall) {
@@ -852,8 +877,8 @@
       var big = rv ? qs.filter(function (q) { return same(my[q.id], q.correct); }).length : answered;
       return '<section class="hcard"><span class="hce">' + t("yourResult") + '</span><p class="hcbig">' + big + "<small>" + t("of") + qs.length + "</small></p><p class=\"hcs\">" + (rv ? t("matchedSol") : t("yourAnsCount")) + "</p></section>";
     }
-    function groupResults(b) {
-      var qs = b.questions, res = S.sess.res || {};
+    function groupResults(b, qs) {
+      qs = qs || b.questions; var res = S.sess.res || {};
       if (!qs.some(function (q) { return res[q.id]; })) return gmini("results") + '<p class="muted">' + t("resSoon") + "</p>";
       S.qcOpen = S.qcOpen || {};
       return sumCard(qs, S.my) + '<p class="small muted">' + t("tapForAll") + "</p>" + qs.map(function (q, i) { return qCard(q, i, res[q.id], S.my[q.id], S.qcOpen[q.id]); }).join("");
@@ -865,8 +890,8 @@
       var it = S.items[s.cur];
       if (s.phase === "end") return endView();
       if (!it || s.phase === "lobby") return hero(S.lec.image, tx(S.lec, "subtitle"), tx(S.lec, "title"), true) +
-        '<div class="body">' + guide("lobby", true) + '<p class="muted small center">' + t("keepOpen") + "</p></div>";
-      if (s.phase === "pause") return '<div class="body">' + holder("pause", tx(S.lec, "title")) + "</div>";
+        '<div class="body">' + holder("lobby", "", "", t("keepOpen")) + "</div>";
+      if (s.phase === "pause") return '<div class="body">' + holder("pause") + "</div>";
       var b = it.block;
       if (it.type === "intro") return strip(b) + '<div class="body">' + holder("intro", "", tx(b, "intro")) + "</div>";
       if (s.phase === "ready") return strip(b) + '<div class="body">' + holder("ready", "", b.mode === "dopasuj" ? tx(b, "lead") : tx(b, "lead")) + "</div>";
@@ -877,20 +902,20 @@
         return strip(b, s.phase === "open" && lv ? esc(t("ukLive", lv.n, lv.N)) : s.phase === "results" && g && g.n ? esc(g.n + " " + plural(g.n, "ukW")) : "");
       }
       if (it.type === "group") {
-        var qs = b.questions, done = qs.filter(function (q) { return S.my[q.id]; }).length;
+        var qs = qsOf(it), done = qs.filter(function (q) { return S.my[q.id]; }).length;
         if (s.phase === "open" && isDone(b.id)) return strip(b, liveRight(b.id)) + '<div class="body">' + guide("saved", true) + '<p class="center">' + t("myProgress", done, qs.length) + '</p><p class="center muted small">' + t("waitOthers") + "</p></div>";
         if (s.phase === "open") {
           S.bar = doneBtn(b.id, qs.length - done);
           var prog = '<div class="gprog" aria-hidden="true"><i style="width:' + Math.round(100 * done / qs.length) + '%"></i></div>';
           if (b.mode === "dopasuj") return strip(b, esc(t("myProgress", done, qs.length))) + prog + matchView(b, qs, done);
           return strip(b, esc(t("myProgress", done, qs.length))) + prog + '<div class="body">' + (tx(b, "lead") ? '<p class="lead2">' + esc(tx(b, "lead")) + "</p>" : "") +
-            qs.map(function (q, i) { return '<div class="q"><p class="num">' + (i + 1) + t("of") + qs.length + "</p>" + (tx(q, "sub") ? '<p class="qsub">' + esc(tx(q, "sub")) + "</p>" : "") + '<p class="txt">' + esc(tx(q, "text")) + "</p>" + optionBtns(q, true) + "</div>"; }).join("") +
+            qs.map(function (q, i) { return '<div class="q"><p class="num">' + (it.part ? (b.questions.indexOf(q) + 1) + t("of") + b.questions.length : (i + 1) + t("of") + qs.length) + "</p>" + (tx(q, "sub") ? '<p class="qsub">' + esc(tx(q, "sub")) + "</p>" : "") + '<p class="txt">' + esc(tx(q, "text")) + "</p>" + optionBtns(q, true) + "</div>"; }).join("") +
             (S.msg ? '<div class="note mag">' + esc(S.msg) + "</div>" : "") + '<p class="muted small">' + t("eachSaves") + "</p>" + (liveRight(b.id) ? '<p class="livec">' + liveRight(b.id) + "</p>" : "") + "</div>";
         }
         if (s.phase === "closed") return strip(b) + '<div class="body">' + guide("closed", true) + '<p class="center">' + t("myProgress", done, qs.length) + "</p></div>";
         if (canSplit(qs)) S.bar = splitBtn();
         var nres = 0; qs.forEach(function (q) { var r = s.res && s.res[q.id]; if (r && r.n > nres) nres = r.n; });
-        return strip(b, nres ? esc(t("nAnswers", nres)) : "") + '<div class="body">' + groupResults(b) + "</div>";
+        return strip(b, nres ? esc(t("nAnswers", nres)) : "") + '<div class="body">' + groupResults(b, qs) + "</div>";
       }
       var q = it.q;
       if (s.phase === "open" && isDone(q.id)) return strip(b, liveRight(q.id)) + '<div class="body">' + guide("saved", true) + '<p class="center muted small">' + t("waitOthers") + "</p></div>";
@@ -1027,7 +1052,7 @@
     function endView() {
       var n = Object.keys(S.my || {}).filter(function (k) { return !/_flagi$/.test(k); }).length;
       var hk = code + ":" + S.run, has = !PREVIEW && histAll()[hk];
-      return hero(S.lec.image, t("endEy"), t("thanks"), true) + '<div class="body">' + guide("end") + (n ? '<p class="center">' + t("endCount") + "<b>" + n + "</b>.</p>" : "") +
+      return hero(S.lec.image, t("endEy"), t("thanks"), true) + '<div class="body">' + guide("end", true) + (n ? '<p class="center">' + t("endCount") + "<b>" + n + "</b>.</p>" : "") +
         (has ? '<button class="btn" id="histopen" data-h="' + esc(hk) + '">' + t("histOpen") + "</button>" : "") + "</div>";
     }
 
@@ -1483,6 +1508,67 @@
       return head + (st && st.n ? ukStatsHtml(st, N) : st ? '<p class="muted">Nikt jeszcze nie wysłał umowy.</p>' : "");
     }
 
+    /* ---------- koniec sesji: średnia poprawnych odpowiedzi i wykresy kołowe ---------- */
+    function scoreQs(res) { return allQuestions(P.lec).filter(function (q) { return q.reveal && q.correct && q.correct.length && (!res || res[q.id]); }); }
+    function scoreSummary(list) {
+      var qs = scoreQs(P.sess.res || {}); if (!qs.length) return null;
+      var by = {};
+      list.forEach(function (a) {
+        var q = qs.filter(function (x) { return x.id === a.qid; })[0], pl = P.players[a.uid]; if (!q || !pl) return;
+        var who = pl.pid || a.uid, r = by[who] = by[who] || { nick: pl.nick, ok: 0, seen: {} };
+        if (r.seen[q.id]) return; r.seen[q.id] = 1;
+        if (same(Array.isArray(a.choice) ? a.choice : [], q.correct)) r.ok++;
+      });
+      var rows = Object.keys(by).map(function (k) { return by[k]; }); if (!rows.length) return null;
+      var max = Math.max.apply(null, rows.map(function (r) { return r.ok; }));
+      var sum = rows.reduce(function (a, r) { return a + r.ok; }, 0);
+      return { of: qs.length, n: rows.length, avg: Math.round(10 * sum / rows.length) / 10, max: max,
+        top: max > 0 ? rows.filter(function (r) { return r.ok === max; }).map(function (r) { return r.nick; }).sort().slice(0, 8) : [] };
+    }
+    var PIE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#6a4ce2"];
+    function donut(counts, n) {
+      var R = 60, r = 40, cx = 70, cy = 70, a0 = -Math.PI / 2, out = "";
+      var pt = function (rad, a) { return (cx + rad * Math.cos(a)).toFixed(2) + " " + (cy + rad * Math.sin(a)).toFixed(2); };
+      var nz = counts.filter(function (c) { return c > 0; }).length;
+      if (!n) out = '<circle cx="70" cy="70" r="50" fill="none" stroke="#E3E1D8" stroke-width="20"/>';
+      else counts.forEach(function (c, i) {
+        if (!c) return;
+        var col = PIE[i % PIE.length];
+        if (nz === 1) { out += '<circle cx="70" cy="70" r="50" fill="none" stroke="' + col + '" stroke-width="20"/>'; return; }
+        var a1 = a0 + 2 * Math.PI * c / n, big = a1 - a0 > Math.PI ? 1 : 0;
+        out += '<path d="M' + pt(R, a0) + " A" + R + " " + R + " 0 " + big + " 1 " + pt(R, a1) + " L" + pt(r, a1) + " A" + r + " " + r + " 0 " + big + " 0 " + pt(r, a0) + 'Z" fill="' + col + '" stroke="#fff" stroke-width="2"/>';
+        a0 = a1;
+      });
+      return '<svg class="donut" viewBox="0 0 140 140" aria-hidden="true">' + out + '<text x="70" y="74" text-anchor="middle" class="dn">' + n + '</text><text x="70" y="90" text-anchor="middle" class="dl">' + (n === 1 ? "osoba" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "osoby" : "osób") + "</text></svg>";
+    }
+    function pieCard(q, r, k) {
+      var opts = tx(q, "options"), n = r.n || 0, rv = q.reveal && q.correct && q.correct.length;
+      var okPct = rv && n ? Math.round(100 * q.correct.reduce(function (a, i) { return a + (r.c[i] || 0); }, 0) / n) : null;
+      if (rv && q.multi) okPct = null;
+      var full = (tx(q, "sub") ? tx(q, "sub") + " · " : "") + tx(q, "text");
+      var leg = opts.map(function (o, i) {
+        var c = r.c[i] || 0, p = n ? Math.round(100 * c / n) : 0, ok = rv && q.correct.indexOf(i) >= 0;
+        return '<li class="' + (ok ? "ok" : "") + '"><i class="sw" style="background:' + PIE[i % PIE.length] + '"></i><b class="pl">' + LET[i] + (ok ? '<span class="pk" aria-label="poprawna">' + CHK + "</span>" : "") + '</b><span class="pt" title="' + esc(o) + '">' + esc(o) + '</span><span class="pp">' + p + " %<small> · " + c + "</small></span></li>";
+      }).join("");
+      return '<article class="piec"><p class="pey">Pytanie ' + k + (okPct !== null ? ' · <span class="okp">' + okPct + " % poprawnych</span>" : "") + '</p><h3 class="pqt" title="' + esc(full) + '">' + esc(full) + "</h3>" +
+        '<div class="pbody">' + donut(opts.map(function (o, i) { return r.c[i] || 0; }), n) + '<ul class="pleg">' + leg + "</ul></div></article>";
+    }
+    function endPanel(s) {
+      var res = s.res || {}, qs = allQuestions(P.lec).filter(function (q) { return res[q.id]; }), sm = s.summary;
+      var tiles = "";
+      if (sm && sm.n) {
+        tiles = '<div class="etiles"><div class="etile"><p class="eye">Średnio poprawnych odpowiedzi</p><p class="ebig">' + num(sm.avg) + ' <small>z ' + sm.of + "</small></p><p class=\"esub\">Liczone dla " + sm.n + " " + osob(sm.n) + " w pytaniach z poprawną odpowiedzią.</p></div>" +
+          '<div class="etile"><p class="eye">Najwięcej poprawnych odpowiedzi</p>' + (sm.top && sm.top.length ? (P.showTop ? '<p class="ebig">' + sm.top.map(esc).join(", ") + '</p><p class="esub">' + sm.max + " z " + sm.of + ' poprawnych. <button class="linkbtn" id="toptog">Ukryj nicki</button></p>' :
+            '<p class="ebig">' + sm.max + ' <small>z ' + sm.of + '</small></p><p class="esub">' + sm.top.length + " " + osob(sm.top.length) + ' z takim wynikiem. <button class="linkbtn" id="toptog">Pokaż nicki</button></p>') : '<p class="ebig">0</p><p class="esub">Nikt nie wybrał poprawnej odpowiedzi.</p>') + "</div></div>";
+      }
+      var ukc = P.lec.blocks.filter(function (b) { return b.mode === "umowa" && res[b.id]; }).map(function (b) {
+        var r = res[b.id];
+        return '<article class="piec"><p class="pey">Umowa</p><h3 class="pqt">' + esc(tx(b, "title")) + '</h3><p class="ebig">Mediana ' + num(r.mediana) + ' pkt</p><p class="esub">Wysłane umowy ' + r.n + ". Najwyższy wynik " + num(r.max) + " pkt.</p></article>";
+      }).join("");
+      return pcard("KONIEC", "Sesja zakończona", "Studenci widzą podsumowanie w Mój profil, w Moje ćwiczenia.") + tiles +
+        '<div class="pies">' + ukc + qs.map(function (q, i) { return pieCard(q, res[q.id], i + 1); }).join("") + "</div>";
+    }
+
     function qrHtml() { return '<div class="qrbox"><div id="qr"></div><p class="url">' + esc(sessionUrl(P.code).replace(/^https?:\/\//, "")) + '</p><p class="small muted">albo kod <b>' + esc(P.code) + "</b></p></div>"; }
     function drawQr(size) {
       var el = document.getElementById("qr"); if (!el) return;
@@ -1502,8 +1588,8 @@
     }
     function stepKeyP(s) { return s ? [s.phase, s.cur, s.openSeq || 0].join(":") : ""; }
     function answered(it) {
-      var o = {};
-      P.answers.forEach(function (a) { var p = P.players[a.uid]; if (p) o[p.pid || a.uid] = 1; });
+      var o = {}, ids = it && it.part ? qsOf(it).map(function (q) { return q.id; }) : null;
+      P.answers.forEach(function (a) { if (ids && ids.indexOf(a.qid) < 0) return; var p = P.players[a.uid]; if (p) o[p.pid || a.uid] = 1; });
       return Object.keys(o).length;
     }
     function syncInfo() {
@@ -1543,16 +1629,7 @@
     }
     function mainView() {
       var s = P.sess, it = P.items[s.cur], N = nPlayers(), ph = s.phase;
-      if (ph === "end") {
-        var qs = allQuestions(P.lec), res = s.res || {};
-        var ukc = P.lec.blocks.filter(function (b) { return b.mode === "umowa" && res[b.id]; }).map(function (b) {
-          var r = res[b.id];
-          return '<div class="cell"><p class="t">' + esc(tx(b, "title")) + '</p><p class="pbig2">Mediana ' + num(r.mediana) + " pkt</p><p class=\"small muted\">Wysłane umowy " + r.n + ". Najwyższy wynik " + num(r.max) + " pkt.</p></div>";
-        }).join("");
-        return axis(ph) + pcard("KONIEC", "Sesja zakończona", "Studenci widzą podsumowanie w Mój profil, w Moje ćwiczenia.") + '<div class="grid9">' + ukc + qs.filter(function (q) { return res[q.id]; }).map(function (q) {
-          return '<div class="cell"><p class="t">' + esc(tx(q, "sub") ? tx(q, "sub") + " · " : "") + esc(tx(q, "text")) + "</p>" + optRows(q, res[q.id].c, res[q.id].n, null, true) + "</div>";
-        }).join("") + "</div>";
-      }
+      if (ph === "end") return axis(ph) + endPanel(s);
       if (!it) {
         var pls = Object.keys(P.players).map(function (k) { return P.players[k]; });
         return axis("lobby") + '<div class="lobby"><div>' + pcard("POCZEKALNIA", N + " " + osob(N) + " w sesji", "Zeskanuj kod, wpisz nick i czekaj na pierwszą grę.") + '<p class="eyebrow">' + esc(tx(P.lec, "subtitle")) + "</p><h1>" + esc(tx(P.lec, "title")) + "</h1>" +
@@ -1570,7 +1647,7 @@
         return null;
       };
       if (it.type === "group") {
-        var qs2 = b.questions, who = answered(it), res2 = s.res || {};
+        var qs2 = qsOf(it), who = answered(it), res2 = s.res || {};
         if (P.expKey !== it.key) { P.expKey = it.key; P.expQ = 0; }
         var c0 = card(who);
         if (!c0) {
@@ -1578,11 +1655,11 @@
           if (rv.length) { var avg = Math.round(rv.reduce(function (a, q) { return a + pct(res2[q.id].c[q.correct[0]] || 0, res2[q.id].n); }, 0) / rv.length); c0 = pcard("WYNIKI", "Średnio " + avg + " % poprawnych odpowiedzi", who + " z " + N + " osób odpowiedziało w tej grze"); }
           else c0 = pcard("WYNIKI", who + " z " + N + " osób odpowiedziało", "Kliknij pytanie, żeby zobaczyć jego wyniki.");
         }
-        return axis(ph) + '<p class="eyebrow">' + esc(tx(P.lec, "title")) + "</p><h1>" + esc(tx(b, "title")) + "</h1>" + c0 + '<div class="pov">' +
+        return axis(ph) + '<p class="eyebrow">' + esc(it.part ? tx(b, "title") + " · " + partLabel(it) + " z " + b.questions.length + " naraz" : tx(P.lec, "title")) + "</p><h1>" + esc(tx(b, "title")) + "</h1>" + c0 + '<div class="pov">' +
           qs2.map(function (q, i) {
             var r = ph === "results" && res2[q.id] ? res2[q.id] : countAnswers(q, P.answers, P.players), open = i === P.expQ;
             var line = show ? qSum(q, r).short : "odpowiedzi " + r.n;
-            return '<div class="pq' + (open ? " open" : "") + '"><button class="pqh" data-pq="' + i + '" aria-expanded="' + open + '"><span class="qcn">' + (i + 1) + '</span><span class="pqt">' + esc(tx(q, "sub") ? tx(q, "sub") : tx(q, "text")) + '</span><span class="pqs">' + esc(line) + "</span></button>" +
+            return '<div class="pq' + (open ? " open" : "") + '"><button class="pqh" data-pq="' + i + '" aria-expanded="' + open + '"><span class="qcn">' + (it.part ? b.questions.indexOf(q) + 1 : i + 1) + '</span><span class="pqt">' + esc(tx(q, "sub") ? tx(q, "sub") : tx(q, "text")) + '</span><span class="pqs">' + esc(line) + "</span></button>" +
               (open ? '<div class="pqb"><p class="pqx">' + esc(tx(q, "text")) + "</p>" + (show ? optRows(q, r.c, r.n, null, ph === "results") + panelSplit(q, r) : plainRows(q)) +
                 (ph === "results" && tx(q, "explain") ? '<p class="solu">' + "<b>Rozwiązanie.</b> " + esc(tx(q, "explain")) + "</p>" : "") + "</div>" : "") + "</div>";
           }).join("") + "</div>";
@@ -1603,7 +1680,7 @@
       var rec = it.type === "intro" ? "next" : !canVote ? "" : ph === "ready" || ph === "pause" ? "open" : ph === "open" || ph === "closed" ? "res" : ph === "results" ? "next" : "";
       var nx = P.items[s.cur + 1], nextLabel = "Dalej →";
       if (it.type === "intro") nextLabel = "Dalej, otwórz głosowanie →";
-      else if (nx && nx.block === it.block && nx.type === "q") nextLabel = "Dalej, pytanie " + (it.block.questions.indexOf(nx.q) + 1) + " →";
+      else if (nx && nx.block === it.block && (nx.type === "q" || nx.part)) nextLabel = "Dalej, " + partLabel(nx) + " →";
       else if (nx) nextLabel = "Dalej, " + tx(nx.block, "title") + " →";
       else nextLabel = "To ostatnia gra";
       var acts = {
@@ -1635,13 +1712,20 @@
         var stU = ph === "ready" || ph === "pause" ? "Teraz kliknij Otwórz głosowanie." : ph === "open" ? "Gdy większość wyśle umowę, kliknij Zamknij i pokaż wyniki." : ph === "closed" ? "Teraz kliknij Pokaż wyniki." : ph === "results" ? "Telefony pokazują bilans i podsumowanie. Ranking włączasz polem obok. Kliknij Dalej albo Pauza, gdy skończysz." : "";
         return "W tej grze każdy wysyła całą umowę raz, więc wyniki pokazujesz raz, po całej grze. " + stU;
       }
+      if (it.part) {
+        var pl = partLabel(it), lastQ = qsOf(it)[qsOf(it).length - 1] === qs[qs.length - 1], nxp = P.items[P.items.indexOf(it) + 1];
+        var kindP = "Pytania " + pl.replace("pytania ", "") + " z " + qs.length + " są w prezentacji na kolejnych slajdach, więc otwierają się naraz, a wyniki pokazujesz raz, po nich wszystkich.";
+        var stepP = ph === "ready" || ph === "pause" ? "Gdy dojdziesz do pierwszego z tych slajdów, kliknij Otwórz głosowanie." : ph === "open" ? "Gdy większość odpowie na wszystkie, kliknij Zamknij i pokaż wyniki." : ph === "closed" ? "Teraz kliknij Pokaż wyniki."
+          : ph === "results" ? (lastQ ? "To koniec tej gry. Kliknij Dalej albo Pauza." : "Po omówieniu wyników kliknij Dalej. Panel zapyta, czy od razu otworzyć " + (nxp ? partLabel(nxp) : "kolejne pytanie") + ", czy dać pauzę i wrócić do slajdów.") : "";
+        return kindP + " " + stepP;
+      }
       var grp = it.type === "group", idx = grp ? 0 : qs.indexOf(it.q) + 1, last = grp || idx === qs.length;
       var kind = grp ? (b.mode === "dopasuj" ? "W tej grze studenci łączą wszystkie pary naraz, więc wyniki pokazujesz raz, po całej grze." : "W tej grze wszystkie pytania (" + qs.length + ") są otwarte naraz, więc wyniki pokazujesz raz, po całej grze.")
         : qs.length === 1 ? "W tej grze jest jedno pytanie." : "Pytanie " + idx + " z " + qs.length + ". W tej grze pytania idą po kolei, więc wyniki pokazujesz po każdym pytaniu.";
       var step = ph === "pause" && !grp ? "Telefony czekają. Gdy dojdziesz do slajdu z tym pytaniem, kliknij Otwórz głosowanie." : ph === "ready" || ph === "pause" ? "Teraz kliknij Otwórz głosowanie."
         : ph === "open" ? "Gdy większość odpowie, kliknij Zamknij i pokaż wyniki."
         : ph === "closed" ? "Teraz kliknij Pokaż wyniki."
-        : ph === "results" ? (last ? "To koniec tej gry. Kliknij Dalej, żeby przejść do następnej gry, albo Pauza, żeby wrócić do prezentacji." : "Po omówieniu wyników kliknij Dalej. Panel zapyta, czy od razu otworzyć pytanie " + (idx + 1) + ", czy dać pauzę i wrócić do slajdów.") : "";
+        : ph === "results" ? (last ? "To koniec tej gry. Kliknij Dalej, żeby przejść do następnej gry, albo Pauza, żeby wrócić do prezentacji." : "Po omówieniu wyników kliknij Dalej. Panel zapyta, czy od razu otworzyć " + (P.items[P.items.indexOf(it) + 1] ? partLabel(P.items[P.items.indexOf(it) + 1]) : "pytanie " + (idx + 1)) + ", czy dać pauzę i wrócić do slajdów.") : "";
       return kind + " " + step;
     }
     function blockStats(b) {
@@ -1683,17 +1767,17 @@
         upd(Object.assign({ cur: nx, split: null }, openPatch(P.items[nx]))); return;
       }
       if (cur >= 0 && P.items[nx] && P.items[cur] && P.items[nx].block !== P.items[cur].block) { P.confirmNext = nx; P.confirmKind = "game"; render(); return; }
-      if (P.items[cur] && P.items[cur].type === "q" && P.items[nx] && P.items[nx].block === P.items[cur].block && P.sess.phase === "results") { P.confirmNext = nx; P.confirmKind = "q"; render(); return; }
+      if (P.items[cur] && (P.items[cur].type === "q" || P.items[cur].part) && P.items[nx] && P.items[nx].block === P.items[cur].block && P.sess.phase === "results") { P.confirmNext = nx; P.confirmKind = "q"; render(); return; }
       goTo(nx);
     }
     function confirmHtml() {
       var cur = P.items[P.sess.cur], nx = P.items[P.confirmNext];
       if (P.confirmKind === "q") {
-        var qs = cur.block.questions, k = qs.indexOf(nx.q) + 1;
-        return '<div class="goverlay" id="cov"><div class="games confirm"><p class="eyebrow">' + esc(tx(cur.block, "title")) + " · pytanie " + (k - 1) + " z " + qs.length + " za Tobą</p>" +
-          "<h2>Otworzyć od razu pytanie " + k + "?</h2>" +
-          '<p class="small muted">Jeśli teraz wracasz do slajdów, wybierz pauzę. Telefony pokażą ekran oczekiwania, a pytanie ' + k + " otworzysz przyciskiem Otwórz głosowanie, gdy dojdziesz do jego slajdu.</p>" +
-          '<div class="cbtns"><button class="cgo" id="cyes">Tak, otwórz pytanie ' + k + '</button><button class="cno" id="cno">Nie, pauza i wracam do slajdów</button><button class="cno" id="ccancel">Anuluj</button></div></div></div>';
+        var qs = cur.block.questions, cq = qsOf(cur), done = qs.indexOf(cq[cq.length - 1]) + 1, k = partLabel(nx);
+        return '<div class="goverlay" id="cov"><div class="games confirm"><p class="eyebrow">' + esc(tx(cur.block, "title")) + " · " + done + " z " + qs.length + " pytań za Tobą</p>" +
+          "<h2>Otworzyć od razu " + k + "?</h2>" +
+          '<p class="small muted">Jeśli teraz wracasz do slajdów, wybierz pauzę. Telefony pokażą ekran oczekiwania, a ' + k + " otworzysz przyciskiem Otwórz głosowanie, gdy dojdziesz do slajdu.</p>" +
+          '<div class="cbtns"><button class="cgo" id="cyes">Tak, otwórz ' + k + '</button><button class="cno" id="cno">Nie, pauza i wracam do slajdów</button><button class="cno" id="ccancel">Anuluj</button></div></div></div>';
       }
       return '<div class="goverlay" id="cov"><div class="games confirm"><p class="eyebrow">Koniec gry „' + esc(tx(cur.block, "title")) + '”</p>' +
         "<h2>Czy chcesz zacząć nową grę „" + esc(tx(nx.block, "title")) + "”?</h2>" +
@@ -1774,7 +1858,7 @@
           html += '<div class="sgl">' + P.items.map(function (it, i) {
             if (it.block !== b) return "";
             var qs = qsOf(it), shown = it.type === "intro" ? i < s.cur : it.type === "umowa" ? !!res[b.id] : qs.every(function (q) { return res[q.id]; });
-            var label = it.type === "intro" ? "Wstęp do gry" : it.type === "umowa" ? "Umowa, wysyłana raz" : it.type === "group" ? (it.block.mode === "dopasuj" ? "Dopasowanie, " + qs.length + " pary naraz" : "Wszystkie " + qs.length + (qs.length >= 2 && qs.length <= 4 ? " pytania" : " pytań") + " naraz") : (tx(it.q, "sub") || tx(it.q, "text"));
+            var label = it.type === "intro" ? "Wstęp do gry" : it.type === "umowa" ? "Umowa, wysyłana raz" : it.part ? "Pytania " + partLabel(it).replace("pytania ", "") + " naraz" : it.type === "group" ? (it.block.mode === "dopasuj" ? "Dopasowanie, " + qs.length + " pary naraz" : "Wszystkie " + qs.length + (qs.length >= 2 && qs.length <= 4 ? " pytania" : " pytań") + " naraz") : (tx(it.q, "sub") || tx(it.q, "text"));
             return '<button class="sq' + (i === s.cur ? " cur" : "") + (shown ? " shown" : "") + '" data-go="' + i + '"><span class="dot"></span><span>' + esc(label.length > 56 ? label.slice(0, 54) + "…" : label) + "</span></button>";
           }).join("") + "</div>";
         }
@@ -1873,11 +1957,16 @@
         if (st === "hidden" && (P.sess.shown || []).some(function (y) { return y.id === id; })) upd({ shown: (P.sess.shown || []).filter(function (y) { return y.id !== id; }) });
       }; });
       on("ov", function () { P.qr = false; render(); });
+      on("toptog", function () { P.showTop = !P.showTop; render(); });
       on("end", function () {
         if (!P.endArm) { P.endArm = true; render(); setTimeout(function () { P.endArm = false; render(); }, 5000); return; }
         P.endArm = false;
-        archiveSession(P.code, P.sess).catch(function (e) { console.error(e); alertBox("Nie udało się zapisać podsumowania dla studentów. Sesja i tak się zakończy."); })
-          .then(function () { return upd({ phase: "end", open: null, openQs: {}, openMulti: [], split: null }); }).then(function () { return be.resetSession(P.code); }).catch(function (e) { console.error(e); });
+        var sm = null;
+        be.allAnswers(P.code).then(function (list) { sm = scoreSummary(list); }, function (e) { console.error(e); })
+          .then(function () { return archiveSession(P.code, P.sess); })
+          .catch(function (e) { console.error(e); alertBox("Nie udało się zapisać podsumowania dla studentów. Sesja i tak się zakończy."); })
+          .then(function () { var pt = { phase: "end", open: null, openQs: {}, openMulti: [], split: null }; if (sm) pt.summary = sm; return upd(pt); })
+          .then(function () { return be.resetSession(P.code); }).catch(function (e) { console.error(e); });
       });
       $app.querySelectorAll("[data-split]").forEach(function (x) { x.onclick = function () { var v = x.getAttribute("data-split"); upd({ split: v || null }); }; });
       on("back", function () { preview(null); try { sessionStorage.removeItem("nz:hostcode"); } catch (e) {} [P.unS, P.unP, P.unA, P.unQ, P.unK].forEach(function (u) { if (u) u(); }); P.aKey = null; P.sess = null; setup(); });

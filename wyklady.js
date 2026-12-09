@@ -18,9 +18,9 @@ window.WYKLADY = {
        Opcja „Wolę nie odpowiadać” dopisuje się sama. label to nazwa podziału na przycisku w panelu,
        groups to nazwy grup w wynikach (w tej samej kolejności co options). */
     profile: [
-      { id: "serial", en: {"label": "Favourite series", "text": "Which of these series do you like most?", "options": ["Stranger Things", "Bridgerton", "1670", "Other", "I don't watch series"], "groups": ["Stranger Things fans", "Bridgerton fans", "1670 fans", "Other series", "Don't watch series"]}, label: "Ulubiony serial", text: "Który z tych seriali lubisz najbardziej?",
-        options: ["Stranger Things", "Bridgerton", "1670", "Inny", "Nie oglądam"],
-        groups: ["Fani Stranger Things", "Fani Bridgerton", "Fani 1670", "Inny serial", "Nie oglądają seriali"] },
+      { id: "serial", en: {"label": "Favourite series", "text": "Which of these series do you like most?", "options": ["Stranger Things", "Squid Game", "1670", "Other", "I don't watch series"], "groups": ["Stranger Things fans", "Squid Game fans", "1670 fans", "Other series", "Don't watch series"]}, label: "Ulubiony serial", text: "Który z tych seriali lubisz najbardziej?",
+        options: ["Stranger Things", "Squid Game", "1670", "Inny", "Nie oglądam"],
+        groups: ["Fani Stranger Things", "Fani Squid Game", "Fani 1670", "Inny serial", "Nie oglądają seriali"] },
       { id: "llm", en: {"label": "AI chats", "text": "How often do you use AI chats such as ChatGPT, Claude or Gemini?", "options": ["Every day", "A few times a week", "Less often", "Never"], "groups": ["Every day", "A few times a week", "Less often", "Never"]}, label: "Czaty AI", text: "Jak często używasz czatów AI, takich jak ChatGPT, Claude czy Gemini?",
         options: ["Codziennie", "Kilka razy w tygodniu", "Rzadziej", "Nie używam"],
         groups: ["Codziennie", "Kilka razy w tygodniu", "Rzadziej", "Nie używają"] },
@@ -147,6 +147,8 @@ window.WYKLADY.prawo_autorskie = {
   blocks: [
     {
       id: "pa", en: {"title": "Copyright and AI", "lead": "A question before the slide with the answer. Choose one answer."}, reveal: true, title: "Prawo autorskie i AI", mode: "po-kolei", image: "cover.jpg",
+      /* pytania 2, 3 i 4 są w prezentacji „FOL. Intellectual property” na kolejnych slajdach (app-q2, app-q3, app-q4), więc otwierają się naraz */
+      razem: [["pa1", "pa2", "pa5"]],
       lead: "Pytanie przed slajdem z odpowiedzią. Wybierz jedną odpowiedź.",
       questions: [
           { id: "pa4", en: {"text": "A graphic designer typed one short prompt into an image generator and published the first result without any changes. Is he the author of this image?", "options": ["Yes, because the image would not exist without his prompt.", "Usually not, because a prompt alone is an idea, and the tool decided how the image looks.", "Yes, because the generator's terms assign the rights in the output to him."], "explain": "Copyright protects the way an idea is expressed, not the idea itself. The more decisions about the result a human makes, such as further prompts, settings, choosing a version and their own edits, the more likely the result is a work."}, text: "Grafik wpisał do generatora obrazów jedno krótkie polecenie i opublikował pierwszy wynik bez żadnych zmian. Czy jest twórcą tego obrazu?",
