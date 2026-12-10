@@ -514,15 +514,15 @@
   GUIDE.horse = Object.assign({ lobby: "sudan-czuwa.webp", saved: "sudan-zerka.webp", pause: "sudan-drzemie.webp", end: "sudan-lagodny.webp" }, GUIDE.horse || {});
   GUIDE.horseLines = Object.assign({
     lobby: ["Lubię tę chwilę, zanim się zacznie.", "Najlepsze w czekaniu jest to, że potem coś będzie.", "Ciekawe, od czego dziś zaczniemy."],
-    saved: ["Teraz kolej na resztę.", "Kiedy już się odpowie, od razu robi się lżej.", "A najlepszy argument oczywiście przychodzi po wysłaniu."],
+    saved: ["Teraz kolej na resztę.", "Kiedy już się odpowie, od razu robi się lżej.", "A najlepszy pomysł oczywiście przychodzi zaraz po wysłaniu."],
     pause: ["Ja na chwilę przymknę oczy.", "Na stojąco też się dobrze myśli.", "Teraz mogę pomyśleć o czymś, o co nikt nie pyta."],
     end: ["Do następnego.", "Resztę sobie przemyślę po drodze.", "Jutro też będzie dzień.", "Ja już wracam do stajni."]
   }, GUIDE.horseLines || {});
   GUIDE.horseLinesEn = Object.assign({
-    lobby: ["I like this moment, just before it starts.", "The best thing about waiting is that something comes after it.", "I wonder where we will start today."],
-    saved: ["Now it is the others' turn.", "Once you have answered, everything feels lighter.", "And of course the best argument comes after you hit send."],
-    pause: ["I will close my eyes for a moment.", "Standing up is a good way to think too.", "Now I can think about something nobody asks about."],
-    end: ["Until next time.", "I will think the rest over on the way.", "Tomorrow will be another day.", "I am heading back to the stable."]
+    lobby: ["I like this bit, just before it starts.", "The best thing about waiting is that something comes after.", "I wonder where we'll start today."],
+    saved: ["Now it's everyone else's turn.", "Once you've answered, everything feels a little lighter.", "And of course the best idea always comes right after you hit send."],
+    pause: ["I'll just close my eyes for a moment.", "Standing up is a good way to think, too.", "Now I can think about something nobody's asking about."],
+    end: ["Until next time.", "I'll mull the rest over on the way home.", "There's always tomorrow.", "Back to the stable for me."]
   }, GUIDE.horseLinesEn || {});
   var WORDS = ("lis sowa kot pies wilk mewa foka lama bobr kos osa ryba dab buk lipa sosna klon jodla " +
     "most rzeka morze gora las pole wyspa zatoka miasto wioska rynek dworzec port zamek brama park " +
