@@ -143,7 +143,12 @@
             return go.then(function () { return { uid: auth.currentUser.uid }; });
           },
           hostUser: function () { var u = auth.currentUser; return u && !u.isAnonymous ? { email: u.email } : null; },
-          hostSignIn: function () { return Au.signInWithPopup(auth, new Au.GoogleAuthProvider()).then(function (r) { return { email: r.user.email }; }); },
+          hostSignIn: function () {
+            /* zawsze pokazuj wybór konta i podpowiadaj konto prowadzącej; bez tego Google bierze konto zalogowane w przeglądarce (np. uczelniane) */
+            var gp = new Au.GoogleAuthProvider();
+            gp.setCustomParameters({ prompt: "select_account", login_hint: (window.HOST_EMAIL || "kataswierczynska@gmail.com") });
+            return Au.signInWithPopup(auth, gp).then(function (r) { return { email: r.user.email }; });
+          },
           hostSignOut: function () { return Au.signOut(auth); },
           createSession: function (code, data) { data.createdAt = F.serverTimestamp(); return F.setDoc(sref(code), data); },
           getSession: function (code) { return F.getDoc(sref(code)).then(function (s) { return s.exists() ? s.data() : null; }); },
@@ -1229,7 +1234,7 @@
         klucz: ukStoreKey(code, S.run), ziarno: PREVIEW ? "podglad" : be.uid(),
         wyslane: ukSent(b), grupa: uk.etap === "wyniki" ? g : undefined, kluczUrl: "umowa-klucz.js",
         onWyslij: function (odp) {
-          if (PREVIEW) return Promise.reject(new Error("podglad"));
+          if (PREVIEW) { S.my[b.id + "_wybory"] = odp.wybory; S.my[b.id + "_flagi"] = odp.flagi; return Promise.resolve(); }
           return Promise.all([
             be.answer(code, { qid: b.id + "_wybory", blk: b.id, choice: odp.wybory }),
             be.answer(code, { qid: b.id + "_flagi", blk: b.id, choice: odp.flagi })
@@ -1252,7 +1257,10 @@
     function submit(q, choice) {
       var it = S.items[S.sess.cur];
       var prev = S.my[q.id];
-      S.my[q.id] = choice; S.msg = ""; S.st[q.id] = "sending"; store.set(myKey(), S.my); render();
+      S.my[q.id] = choice; S.msg = "";
+      /* podgląd w panelu: odpowiedź zostaje tylko w podglądzie, nie trafia do bazy */
+      if (PREVIEW) { S.st[q.id] = "ok"; render(); return Promise.resolve(); }
+      S.st[q.id] = "sending"; store.set(myKey(), S.my); render();
       return be.answer(code, { qid: q.id, blk: it.block.id, choice: choice }).then(function () {
         S.st[q.id] = "ok"; histRec(); render(); say(t("saidSaved"));
       }, function (e) {
@@ -1294,12 +1302,11 @@
     }
 
     function bind() {
-      if (PREVIEW) return;
-      var ab = document.getElementById("askbtn"); if (ab) ab.onclick = openAsk;
-      var oc = document.getElementById("othercode"); if (oc) oc.onclick = function () { location.search = ""; };
+      var ab = document.getElementById("askbtn"); if (ab && !PREVIEW) ab.onclick = openAsk;
+      var oc = document.getElementById("othercode"); if (oc && !PREVIEW) oc.onclick = function () { location.search = ""; };
       $app.querySelectorAll("[data-hide]").forEach(function (b) { b.onclick = function () { S.hideShown[b.getAttribute("data-hide")] = 1; render(); }; });
-      var mb = document.getElementById("mebtn"); if (mb) mb.onclick = profileSheet;
-      var ho = document.getElementById("histopen"); if (ho) ho.onclick = function () { openHist(ho.getAttribute("data-h")); };
+      var mb = document.getElementById("mebtn"); if (mb && !PREVIEW) mb.onclick = profileSheet;
+      var ho = document.getElementById("histopen"); if (ho && !PREVIEW) ho.onclick = function () { openHist(ho.getAttribute("data-h")); };
       var sb = document.getElementById("splitbtn"); if (sb) sb.onclick = function () { S.showSplit = !S.showSplit; render(); if (S.showSplit) setTimeout(function () { var e = $app.querySelector(".splitsec"); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); };
       $app.querySelectorAll("[data-qc]").forEach(function (x) { x.onclick = function () { var k = x.getAttribute("data-qc"); S.qcOpen = S.qcOpen || {}; S.qcOpen[k] = !S.qcOpen[k]; render(); }; });
       $app.querySelectorAll("[data-mev]").forEach(function (x) { x.onclick = function () { S.mSel = x.getAttribute("data-mev"); render(); }; });
@@ -1443,9 +1450,18 @@
       var src = location.pathname + "?k=" + encodeURIComponent(code) + "&podglad=1";
       if (!pv) {
         pv = document.createElement("aside"); pv.id = "pv";
-        pv.innerHTML = '<div class="pvh"><span>Podgląd telefonu</span><button id="pvtog" aria-label="Schowaj podgląd">Schowaj</button></div><div class="pvphone"><iframe title="Podgląd ekranu studenta"></iframe></div>';
+        pv.innerHTML = '<div class="pvh"><span>Podgląd telefonu</span><button id="pvwin">Otwórz osobno</button><button id="pvtog" aria-label="Schowaj podgląd">Schowaj</button></div>' +
+          '<p class="pvnote">Możesz klikać jak student. Odpowiedzi z podglądu nie trafiają do bazy.</p><div class="pvphone"><iframe title="Podgląd ekranu studenta"></iframe></div>';
         document.body.appendChild(pv);
-        pv.querySelector("#pvtog").onclick = function () { document.body.classList.toggle("pvoff"); pv.querySelector("#pvtog").textContent = document.body.classList.contains("pvoff") ? "Pokaż" : "Schowaj"; };
+        pv.querySelector("#pvwin").onclick = function () { window.open(pv.querySelector("iframe").getAttribute("src"), "nzpodglad", "width=400,height=860"); };
+        /* ramka ma szerokość prawdziwego telefonu (390 px) i jest pomniejszana do miejsca w panelu */
+        var fit = function () {
+          var box = pv.querySelector(".pvphone"), f = pv.querySelector("iframe"); if (!box.clientWidth) return;
+          var sc = Math.min(1, box.clientWidth / 390);
+          f.style.width = "390px"; f.style.height = Math.round(box.clientHeight / sc) + "px"; f.style.transform = "scale(" + sc + ")";
+        };
+        window.addEventListener("resize", fit); setTimeout(fit, 0); pv._fit = fit;
+        pv.querySelector("#pvtog").onclick = function () { document.body.classList.toggle("pvoff"); pv.querySelector("#pvtog").textContent = document.body.classList.contains("pvoff") ? "Pokaż" : "Schowaj"; setTimeout(fit, 0); };
         if (window.innerWidth < 1100) { document.body.classList.add("pvoff"); pv.querySelector("#pvtog").textContent = "Pokaż"; }
       }
       var fr = pv.querySelector("iframe"); if (fr.getAttribute("src") !== src) fr.setAttribute("src", src);

@@ -295,7 +295,7 @@ body.haspv.pvoff .pn{margin-right:46px}
 body.pvoff #pv{width:46px}
 body.pvoff #pv .pvphone,body.pvoff #pv .pvh span{display:none}
 body.pvoff #pv .pvh{writing-mode:vertical-rl;padding:12px 8px}
-html.preview .st button,html.preview .st .opt{pointer-events:none}
+html.preview #askbtn,html.preview #mebtn,html.preview #histopen{pointer-events:none;opacity:.55}
 html.preview .body{padding-bottom:30px}
 .ctrl{padding:10px 20px 12px}
 .ctrl .flow button{padding:9px 12px;font-size:14px}
@@ -683,3 +683,15 @@ html.preview #ukslot .uk-bar{top:0}
 .say.kon .srow{margin-top:18px}
 .say.kon .srow img{height:190px}
 .say .sstat.still i{animation:none;background:var(--ink)}
+
+/* podgląd telefonu w panelu: szerokość prawdziwego telefonu, pomniejszona do miejsca, klikalny */
+:root{--pvw:clamp(330px,27vw,430px)}
+body.haspv .pn{margin-right:var(--pvw)}
+#pv{width:var(--pvw)}
+#pv .pvh{gap:6px}
+#pv .pvh span{flex:1}
+#pv .pvnote{margin:0 14px 10px;font-size:12px;line-height:1.4;color:#C9C9C0}
+#pv .pvphone{position:relative;background:var(--paper)}
+#pv .pvphone iframe{position:absolute;top:0;left:0;transform-origin:0 0;width:390px;height:100%}
+body.pvoff #pv{width:46px}
+body.pvoff #pv .pvnote,body.pvoff #pv #pvwin{display:none}
