@@ -1,5 +1,5 @@
 rules_version = '2';
-// Reguły bazy dla aplikacji „Wykład na żywo”. Wersja z 5 grudnia 2026 (gra „umowa”).
+// Reguły bazy dla aplikacji „Wykład na żywo”. Wersja z 10 grudnia 2026 (odkładanie i wznawianie grup).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -55,6 +55,11 @@ service cloud.firestore {
       allow list, write: if isHost();
     }
 
+    // odłożone grupy: pełny stan sesji (uczestnicy, odpowiedzi) do wznowienia, widzi i zapisuje tylko prowadząca
+    match /parked/{pid} {
+      allow read, write: if isHost();
+    }
+
     match /sessions/{sid} {
       // stan sesji odczyta tylko ktoś, kto zna kod (bez listowania sesji), zmienia go tylko prowadząca
       allow get: if signedIn();
@@ -67,6 +72,8 @@ service cloud.firestore {
       // uczestnicy: każdy zapisuje tylko siebie, z nickiem ze swojego profilu; listę widzi tylko prowadząca
       match /players/{uid} {
         allow read, delete: if isHost();
+        // wznowienie odłożonej grupy: prowadząca przywraca zapisanych uczestników
+        allow create, update: if isHost();
         allow create, update: if signedIn() && request.auth.uid == uid
           && sess().phase != 'end'
           && request.resource.data.keys().hasOnly(['nick', 'at', 'prof', 'av', 'ph', 'pid'])
@@ -108,6 +115,8 @@ service cloud.firestore {
       match /answers/{aid} {
         allow read: if isHost() || (signedIn() && resource.data.uid == request.auth.uid);
         allow delete: if isHost();
+        // wznowienie odłożonej grupy: prowadząca przywraca zapisane odpowiedzi
+        allow create, update: if isHost();
         allow create, update: if signedIn()
           && aid == request.resource.data.qid + '_' + request.auth.uid
           && request.resource.data.keys().hasOnly(['qid', 'blk', 'choice', 'uid', 'at'])

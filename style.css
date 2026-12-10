@@ -620,3 +620,66 @@ html.preview #ukslot .uk-bar{top:0}
 .pleg .pp small{font-size:12px;font-weight:600;color:#5B5B55}
 .pleg li.ok .pt{font-weight:700}
 @media (max-width:900px){.pies{grid-template-columns:minmax(0,1fr)}}
+
+/* ===== Wyniki grup (10 grudnia 2026) ===== */
+.goverlay .games.groups{max-width:760px}
+.goverlay .games.groups.wide{max-width:1200px}
+.grow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n a" "d a" "s a";align-items:center;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 10px;cursor:pointer;font:inherit;color:var(--ink)}
+.grow:hover,.grow:focus-visible{border-color:var(--ink)}
+.grow .grn{grid-area:n;font-size:18px;font-weight:800}
+.grow .grd{grid-area:d;font-size:14px;color:var(--muted)}
+.grow .grs{grid-area:s;font-size:15px;font-weight:600;margin-top:2px}
+.grow .hra{grid-area:a;font-size:26px;color:var(--muted);padding-left:12px}
+.groups .linkbtn{margin:4px 0 10px}
+.grbtn2{width:auto;margin:14px 0 4px;padding:0 20px}
+.gh2 #grbtn{margin-left:auto;margin-right:8px}
+
+/* ===== Umowa: wynik studenta na tle grupy (10 grudnia 2026) ===== */
+.ukdist{margin:14px 0 6px;padding:14px 14px 10px;border:1px solid #B3B3B3;border-radius:8px;background:#fff}
+.ukdist .udt{margin:0 0 6px;font-weight:700;font-size:15px}
+.udcols{display:flex;align-items:flex-end;gap:2px;height:118px;border-bottom:2px solid #000;padding-top:22px}
+.udc{flex:1;position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}
+.udc i{display:block;width:100%;background:#B9C9BD;border-radius:3px 3px 0 0}
+.udc.med i{background:#006B35}
+.udc.me i{background:#A0195A}
+.udc.me em{position:absolute;top:0;font-style:normal;font-weight:700;font-size:12px;color:#A0195A;white-space:nowrap}
+.udc span{position:absolute;bottom:-20px;font-size:11px;color:#404040;white-space:nowrap}
+.udc.me span{color:#A0195A;font-weight:700}
+.ukdist .udcap{margin:26px 0 0;font-size:13px;color:#404040}
+.grwrap{margin:0 0 14px}
+.grwrap .grow{margin:0}
+.grres{margin:6px 0 0;padding:8px 14px;border-radius:10px;border:2px solid var(--green);background:#fff;color:var(--green);font:700 15px inherit;cursor:pointer}
+.grres.arm{background:var(--green);color:#fff}
+.grhow{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.grnow{font-style:normal;font-size:12px;font-weight:800;color:#fff;background:var(--green);border-radius:10px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.pubbtn{display:block;width:100%;text-align:left;margin:14px 0 6px;padding:14px 16px;border-radius:12px;border:2px dashed var(--muted);background:#fff;color:var(--ink);font:700 15px inherit;cursor:pointer}
+.pubbtn.on{border:2px solid var(--green);background:#E8F1EA;color:var(--green)}
+
+/* ===== Pilot na telefon prowadzącej (#pilot) ===== */
+.pn.pilot{grid-template-columns:1fr;grid-template-areas:"top" "main" "ctrl"}
+.pn.pilot .side{display:none}
+.pn.pilot .top{padding:10px 14px;gap:10px;flex-wrap:nowrap}
+.pn.pilot .top .code{font-size:24px}
+.pn.pilot .main{padding:18px 16px}
+.pn.pilot .pph{margin:0 0 6px;font-size:13px;font-weight:800;letter-spacing:.1em;color:var(--green)}
+.pn.pilot .pti{margin:0 0 14px;font-size:24px;line-height:1.2}
+.pn.pilot .pbig{margin:0;padding:18px;border-radius:16px;background:var(--ink);color:#fff;font-size:26px;font-weight:800;line-height:1.2}
+.pn.pilot .ctrl{padding:12px 14px 18px}
+.pn.pilot .ctrl .row{flex-direction:column;align-items:stretch}
+.pn.pilot .ctrl .row button{width:100%;min-height:52px;font-size:17px}
+.pn.pilot .ctrl .row .sp{display:none}
+.pn.pilot .ctrl .hint{display:none}
+.pn.pilot .ctrl .row>*{max-width:100%}
+.pn.pilot .top button{display:inline-flex;align-items:center;gap:6px}
+.pilotqr{margin-top:14px;text-align:left}
+.pilotqr summary{cursor:pointer;font-weight:700}
+.pilotqr #qrp{margin:10px 0}
+
+/* Sudan, koń prowadzącej: myśl w chmurce zamiast dymka */
+.say.kon .sname{margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#5b5b5b)}
+.say.kon .sbub{border-radius:30px;font-style:italic;font-weight:600;background:#F6F3EE}
+.say.kon .sbub::after{right:86px;bottom:-16px;width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);transform:none;background:#F6F3EE}
+.say.kon .sbub::before{content:"";position:absolute;right:72px;bottom:-32px;width:10px;height:10px;border-radius:50%;border:2px solid var(--ink);background:#F6F3EE}
+.say.kon .srow{margin-top:18px}
+.say.kon .srow img{height:190px}
+.say .sstat.still i{animation:none;background:var(--ink)}

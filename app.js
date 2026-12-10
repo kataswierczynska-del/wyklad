@@ -6,7 +6,10 @@
   var LET = "ABCDEFGHIJKL";
   function dot(x) { x = String(x); return /[.!?]$/.test(x) ? x : x + "."; }
   var DEMO = !window.FIREBASE_CONFIG;
-  var IS_PANEL = location.hash === "#panel";
+  /* #pilot: uproszczony panel na telefon prowadzącej, działa równolegle z panelem na komputerze */
+  var PILOT = location.hash === "#pilot";
+  var IS_PANEL = location.hash === "#panel" || PILOT;
+  if (PILOT) document.documentElement.classList.add("pilotmode");
   var PREVIEW = new URLSearchParams(location.search).has("podglad");
   if (PREVIEW) {
     document.documentElement.classList.add("preview");
@@ -96,7 +99,18 @@
       ack: function (code, step) { var all = store.get("nz:ack:" + code) || {}; all[uid] = { step: step, at: Date.now() }; put("nz:ack:" + code, all); return Promise.resolve(); },
       watchAcks: function (code, cb) { return sub("nz:ack:" + code, function (v) { cb(v || {}); }); },
       saveArchive: function (id, data) { store.set("nz:arch:" + id, data); return Promise.resolve(); },
+      updateArchive: function (id, patch) { var a = store.get("nz:arch:" + id); if (!a) return Promise.reject(new Error("nf")); Object.keys(patch).forEach(function (k) { a[k] = patch[k]; }); store.set("nz:arch:" + id, a); return Promise.resolve(); },
       getArchive: function (id) { return Promise.resolve(store.get("nz:arch:" + id)); },
+      snapshot: function (code) { return Promise.resolve({ players: JSON.parse(JSON.stringify(store.get("nz:p:" + code) || {})), answers: JSON.parse(JSON.stringify(store.get("nz:a:" + code) || {})) }); },
+      saveParked: function (id, data) { store.set("nz:park:" + id, data); return Promise.resolve(); },
+      getParked: function (id) { return Promise.resolve(store.get("nz:park:" + id)); },
+      listParked: function (code) { var o = [], pre = "nz:park:" + code + "_"; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(pre) === 0) o.push(k.slice(8)); } return Promise.resolve(o); },
+      restoreSnap: function (code, snap) { put("nz:p:" + code, snap.players || {}); put("nz:a:" + code, snap.answers || {}); return Promise.resolve(); },
+      listArchives: function (code) {
+        var o = [], pre = "nz:arch:" + code + "_";
+        for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(pre) === 0) { var v = store.get(k); if (v) { v.id = k.slice(8); o.push(v); } } }
+        return Promise.resolve(o);
+      },
       ask: function (code, q) {
         var all = store.get("nz:q:" + code) || {}, id = Date.now() + "_" + uid;
         all[id] = { id: id, text: tx(q, "text"), nick: q.nick, uid: uid, at: Date.now(), status: "new" };
@@ -182,6 +196,30 @@
           watchAcks: function (code, cb) { return F.onSnapshot(F.collection(db, "sessions", code, "acks"), function (qs) { var o = {}; qs.forEach(function (d) { o[d.id] = d.data(); }); cb(o); }, function (e) { console.error(e); }); },
           saveArchive: function (id, data) { data.savedAt = F.serverTimestamp(); return F.setDoc(F.doc(db, "archives", id), data); },
           getArchive: function (id) { return F.getDoc(F.doc(db, "archives", id)).then(function (d) { return d.exists() ? d.data() : null; }); },
+          updateArchive: function (id, patch) { return F.updateDoc(F.doc(db, "archives", id), patch); },
+          snapshot: function (code) {
+            var o = { players: {}, answers: {} };
+            return Promise.all(["players", "answers"].map(function (c) {
+              return F.getDocs(F.collection(db, "sessions", code, c)).then(function (qs) { qs.forEach(function (d) { o[c][d.id] = d.data(); }); });
+            })).then(function () { return o; });
+          },
+          saveParked: function (id, data) { return F.setDoc(F.doc(db, "parked", id), data); },
+          getParked: function (id) { return F.getDoc(F.doc(db, "parked", id)).then(function (d) { return d.exists() ? d.data() : null; }); },
+          listParked: function (code) {
+            var q = F.query(F.collection(db, "parked"), F.where(F.documentId(), ">=", code + "_"), F.where(F.documentId(), "<", code + "_\uf8ff"));
+            return F.getDocs(q).then(function (qs) { var o = []; qs.forEach(function (d) { o.push(d.id); }); return o; });
+          },
+          restoreSnap: function (code, snap) {
+            var w = [];
+            ["players", "answers"].forEach(function (c) { Object.keys(snap[c] || {}).forEach(function (k) { w.push([F.doc(db, "sessions", code, c, k), snap[c][k]]); }); });
+            var jobs = [];
+            for (var i = 0; i < w.length; i += 400) { var b = F.writeBatch(db); w.slice(i, i + 400).forEach(function (x) { b.set(x[0], x[1]); }); jobs.push(b.commit()); }
+            return Promise.all(jobs);
+          },
+          listArchives: function (code) {
+            var q = F.query(F.collection(db, "archives"), F.where(F.documentId(), ">=", code + "_"), F.where(F.documentId(), "<", code + "_\uf8ff"));
+            return F.getDocs(q).then(function (qs) { var o = []; qs.forEach(function (d) { var v = d.data(); v.id = d.id; o.push(v); }); return o; });
+          },
           allAnswers: function (code) {
             return F.getDocs(F.collection(db, "sessions", code, "answers")).then(function (qs) { var o = []; qs.forEach(function (d) { o.push(d.data()); }); return o; });
           },
@@ -308,7 +346,7 @@
       sending: "Wysyłam…", saved: "✓ Zapisano", notSaved: "Nie zapisano. Spróbuj jeszcze raz.",
       yourAns: "Twoja odpowiedź: ", noAns: "Bez Twojej odpowiedzi.", resSoon: "Wyniki pojawią się za chwilę.",
       correctAns: "Poprawna odpowiedź: ", groupRes: "Wyniki całej grupy. Liczba odpowiedzi: {0}.", solution: "Rozwiązanie.",
-      splitBy: "W podziale: ", keepOpen: "Zostaw tę stronę otwartą.", yourAnswersN: "Twoje odpowiedzi: ", of: " z ", answersWord: "odpowiedzi",
+      splitBy: "W podziale: ", keepOpen: "Zostaw tę stronę otwartą.", horseName: "Sudan myśli", yourAnswersN: "Twoje odpowiedzi: ", of: " z ", answersWord: "odpowiedzi",
       eachSaves: "Każda odpowiedź zapisuje się od razu. Gdy skończysz, kliknij Gotowe.", surveyClosed: "Głosowanie zamknięte",
       groupResults: "Wyniki grupy", game: "Gra", multiNote: "Możesz zaznaczyć kilka odpowiedzi. Każde zaznaczenie zapisuje się od razu.",
       pickThenDone: "Wybierz odpowiedź. Potem kliknij Gotowe.", illus: "Ilustracja do pytania",
@@ -336,10 +374,10 @@
       yourAnsL: "Twoja odpowiedź", correctAnsL: "Poprawna odpowiedź", sameAns: "Twoja odpowiedź to poprawna odpowiedź.", keyOk: "poprawna odpowiedź", keyMe: "Twój wybór", keyOther: "pozostałe", keyBoth: "Różowe tło to Twój wybór, a znak ✓ to poprawna odpowiedź.", keyOkOnly: "Znak ✓ to poprawna odpowiedź.", keyMeOnly: "Różowe tło to Twój wybór.",
       matchHow: "Kliknij wydarzenie, a potem państwo u góry ekranu. Para dostaje kolor państwa. Pary możesz zmieniać, dopóki nie klikniesz Gotowe.", matchPick: "Bez pary", matchNow: "Wybierz państwo u góry", matchFor: "Wydarzenie {0}. Wybierz państwo.",
       matchDup: "Jedno państwo jest przypisane do dwóch wydarzeń. Każde wydarzenie pasuje do innego państwa.",
-      ukLive: "{0} z {1} osób wysłało umowę", ukW1: "wysłana umowa", ukW2: "wysłane umowy", ukW5: "wysłanych umów", ukNav: "Przejdź do paragrafu umowy", ukScore: "Bilans", ukSaid: "Umowa wysłana.", histUk: "umowa wysłana", histUkWait: "Bilans i podsumowanie grupy pojawią się tutaj po zakończeniu wykładu. Poniżej jest Twoja wysłana umowa.",
+      ukLive: "{0} z {1} osób wysłało umowę", ukYou: "Ty", ukDistT: "Twój wynik na tle grupy", ukDistCap: "Każdy słupek to liczba osób z danym wynikiem. Twój słupek jest różowy, mediana grupy zielona.", ukDistAria: "Rozkład punktów w grupie. Twój wynik {0} pkt, mediana {1} pkt, wysłane umowy {2}.", ukMissing: "Gra z umową się nie wczytała. Odśwież stronę.", ukW1: "wysłana umowa", ukW2: "wysłane umowy", ukW5: "wysłanych umów", ukNav: "Przejdź do paragrafu umowy", ukScore: "Bilans", ukSaid: "Umowa wysłana.", histUk: "umowa wysłana", histUkWait: "Bilans i podsumowanie grupy pojawią się tutaj po zakończeniu wykładu. Poniżej jest Twoja wysłana umowa.",
       histTitle: "Moje ćwiczenia", histNote: "Twoje odpowiedzi i pytania są zapisane tylko na tym telefonie. Wyniki całej grupy pojawiają się po zakończeniu wykładu.",
       histEmpty: "Nie masz jeszcze zapisanych ćwiczeń na tym telefonie.", histAnswers: "liczba odpowiedzi ", histBack: "← Wróć do listy", histLoading: "Wczytuję podsumowanie…",
-      histWait: "Wyniki całej grupy będą dostępne po zakończeniu wykładu.", histNoRes: "Wyniki tego pytania nie były pokazywane.", histAsked: "Moje pytania do prowadzącej",
+      histWait: "Wyniki całej grupy będą dostępne po zakończeniu wykładu.", histHidden: "Wyniki całej grupy pojawią się tutaj, gdy prowadząca je udostępni.", histSum: "Średnio w grupie {0} z {1} poprawnych odpowiedzi. Najwyższy wynik {2} z {1}.", histNoRes: "Wyniki tego pytania nie były pokazywane.", histAsked: "Moje pytania do prowadzącej",
       histShown: "Pytania z sali pokazane wszystkim", histNothing: "W tym ćwiczeniu nie ma zapisanych odpowiedzi.", histErr: "Nie udało się wczytać podsumowania. Spróbuj później.",
       histGone: "Tego wykładu nie ma już w aplikacji.", histDel: "Usuń historię z tego telefonu", histDelArm: "Kliknij jeszcze raz, aby usunąć historię",
       histOpen: "Zobacz podsumowanie", histLater: "Podsumowanie znajdziesz też później w „Mój profil”, w „Moje ćwiczenia”.",
@@ -381,7 +419,7 @@
       sending: "Sending…", saved: "✓ Saved", notSaved: "Not saved. Try again.",
       yourAns: "Your answer: ", noAns: "You did not answer.", resSoon: "Results will appear in a moment.",
       correctAns: "Correct answer: ", groupRes: "Results of the whole group. Number of answers: {0}.", solution: "Solution.",
-      splitBy: "Split by: ", keepOpen: "Keep this page open.", yourAnswersN: "Your answers: ", of: " of ", answersWord: "answers",
+      splitBy: "Split by: ", keepOpen: "Keep this page open.", horseName: "Sudan thinks", yourAnswersN: "Your answers: ", of: " of ", answersWord: "answers",
       eachSaves: "Each answer is saved right away. When you finish, tap Done.", surveyClosed: "Voting is closed",
       groupResults: "Group results", game: "Game", multiNote: "You can select several answers. Each selection is saved right away.",
       pickThenDone: "Choose an answer. Then tap Done.", illus: "Illustration for the question",
@@ -409,10 +447,10 @@
       yourAnsL: "Your answer", correctAnsL: "Correct answer", sameAns: "Your answer is the correct answer.", keyOk: "correct answer", keyMe: "your choice", keyOther: "other answers", keyBoth: "The pink background is your choice, and ✓ marks the correct answer.", keyOkOnly: "✓ marks the correct answer.", keyMeOnly: "The pink background is your choice.",
       matchHow: "Tap an event, then a country at the top of the screen. The pair takes the colour of the country. You can change the pairs until you tap Done.", matchPick: "No pair yet", matchNow: "Choose a country at the top", matchFor: "Event {0}. Choose a country.",
       matchDup: "One country is matched with two events. Each event belongs to a different country.",
-      ukLive: "{0} of {1} people have sent the contract", ukW1: "contract sent", ukW2: "contracts sent", ukW5: "contracts sent", ukNav: "Go to a section of the contract", ukScore: "Score", ukSaid: "Contract sent.", histUk: "contract sent", histUkWait: "Your score and the group summary will appear here after the lecture ends. Below is the contract you sent.",
+      ukLive: "{0} of {1} people have sent the contract", ukYou: "You", ukDistT: "Your score compared with the group", ukDistCap: "Each bar is the number of people with that score. Your bar is pink, the group median is green.", ukDistAria: "Distribution of scores in the group. Your score {0} points, median {1} points, contracts sent {2}.", ukMissing: "The contract game did not load. Refresh the page.", ukW1: "contract sent", ukW2: "contracts sent", ukW5: "contracts sent", ukNav: "Go to a section of the contract", ukScore: "Score", ukSaid: "Contract sent.", histUk: "contract sent", histUkWait: "Your score and the group summary will appear here after the lecture ends. Below is the contract you sent.",
       histTitle: "My exercises", histNote: "Your answers and questions are saved only on this phone. Results of the whole group appear after the lecture ends.",
       histEmpty: "There are no saved exercises on this phone yet.", histAnswers: "number of answers ", histBack: "← Back to the list", histLoading: "Loading the summary…",
-      histWait: "Results of the whole group will be available after the lecture ends.", histNoRes: "The results of this question were not shown.", histAsked: "My questions to the lecturer",
+      histWait: "Results of the whole group will be available after the lecture ends.", histHidden: "Results of the whole group will appear here when the lecturer shares them.", histSum: "Group average {0} of {1} correct answers. Highest score {2} of {1}.", histNoRes: "The results of this question were not shown.", histAsked: "My questions to the lecturer",
       histShown: "Questions from the room shown to everyone", histNothing: "There are no saved answers in this exercise.", histErr: "Could not load the summary. Try again later.",
       histGone: "This lecture is no longer in the app.", histDel: "Delete the history from this phone", histDelArm: "Tap again to delete the history",
       histOpen: "See the summary", histLater: "You will also find the summary later in “My profile”, under “My exercises”.",
@@ -472,6 +510,20 @@
     hi: I18N.en.hi, statsHi: I18N.en.statsHi
   }, GUIDE.linesEn || {});
   GUIDE.lines.hi = I18N.pl.hi; GUIDE.lines.statsHi = I18N.pl.statsHi;
+  /* Sudan, koń prowadzącej, przejmuje co drugi ekran oczekiwania. Wyłączenie: window.PRZEWODNIK = { kon: false } */
+  GUIDE.horse = Object.assign({ lobby: "sudan-czuwa.webp", saved: "sudan-zerka.webp", pause: "sudan-drzemie.webp", end: "sudan-lagodny.webp" }, GUIDE.horse || {});
+  GUIDE.horseLines = Object.assign({
+    lobby: ["Lubię tę chwilę, zanim się zacznie.", "Najlepsze w czekaniu jest to, że potem coś będzie.", "Ciekawe, od czego dziś zaczniemy."],
+    saved: ["Teraz kolej na resztę.", "Kiedy już się odpowie, od razu robi się lżej.", "A najlepszy argument oczywiście przychodzi po wysłaniu."],
+    pause: ["Ja na chwilę przymknę oczy.", "Na stojąco też się dobrze myśli.", "Teraz mogę pomyśleć o czymś, o co nikt nie pyta."],
+    end: ["Do następnego.", "Resztę sobie przemyślę po drodze.", "Jutro też będzie dzień.", "Ja już wracam do stajni."]
+  }, GUIDE.horseLines || {});
+  GUIDE.horseLinesEn = Object.assign({
+    lobby: ["I like this moment, just before it starts.", "The best thing about waiting is that something comes after it.", "I wonder where we will start today."],
+    saved: ["Now it is the others' turn.", "Once you have answered, everything feels lighter.", "And of course the best argument comes after you hit send."],
+    pause: ["I will close my eyes for a moment.", "Standing up is a good way to think too.", "Now I can think about something nobody asks about."],
+    end: ["Until next time.", "I will think the rest over on the way.", "Tomorrow will be another day.", "I am heading back to the stable."]
+  }, GUIDE.horseLinesEn || {});
   var WORDS = ("lis sowa kot pies wilk mewa foka lama bobr kos osa ryba dab buk lipa sosna klon jodla " +
     "most rzeka morze gora las pole wyspa zatoka miasto wioska rynek dworzec port zamek brama park " +
     "kawa herbata chleb ser gruszka malina zupa rogal bulka cytryna kakao banan arbuz " +
@@ -610,7 +662,21 @@
       return GUIDE.poses[pk] || GUIDE.poses.siedzi;
     }
     /* przewodniczka mówi jedną rzecz w dymku; stan oczekiwania jest osobnym paskiem obok postaci */
+    /* co drugi ekran oczekiwania należy do Sudana; kolejność zależy od numeru kroku, więc wszystkie telefony pokazują to samo */
+    function horseTurn(t) {
+      if (GUIDE.kon === false || !GUIDE.horse[t] || !S.sess) return false;
+      var c = typeof S.sess.cur === "number" ? S.sess.cur : -1;
+      return (c < 0 ? 1 : c) % 2 === 1;
+    }
+    function horseBox(k, status) {
+      var L = (UL === "en" ? GUIDE.horseLinesEn : GUIDE.horseLines)[k] || [""], c = S.sess && S.sess.cur > 0 ? S.sess.cur : 0;
+      var line = L[Math.floor(c / 2) % L.length];
+      return '<div class="say kon"><p class="sname">' + esc(t("horseName")) + '</p><p class="sbub">' + esc(line) + '</p><div class="srow">' +
+        (status ? '<p class="sstat' + (k === "end" ? " still" : "") + '" role="status"><i aria-hidden="true"></i><span>' + esc(status) + "</span></p>" : "") +
+        '<img src="' + esc(GUIDE.horse[k]) + '" alt=""></div></div>';
+    }
     function sayBox(t, text, status) {
+      if (horseTurn(t)) return horseBox(t, [text, status].filter(Boolean).join(" "));
       return '<div class="say"><p class="sbub">' + esc(text) + '</p><div class="srow' + (status ? "" : " solo") + '">' +
         (status ? '<p class="sstat" role="status"><i aria-hidden="true"></i><span>' + esc(status) + "</span></p>" : "") +
         '<img src="' + esc(gImg(t)) + '" alt=""></div></div>';
@@ -692,7 +758,7 @@
         document.getElementById("obgo").disabled = true;
         var pid = newPid();
         be.createProfile(pid, { nick: S.obNick, av: S.obPh ? null : S.obAv, ph: S.obPh || null }).then(function () {
-          store.set(pidKey(), pid);
+          store.set(pidKey(), pid); store.set("nz:pid:last", pid);
           S.me = { pid: pid, nick: S.obNick, av: S.obPh ? null : S.obAv, ph: S.obPh || null };
           obCodeView();
         }).catch(function (e) { console.error(e); obNickView(t("nickRace")); });
@@ -727,7 +793,7 @@
         document.getElementById("obgo").disabled = true;
         be.getProfile(pid).then(function (pr) {
           if (!pr) throw new Error("nf");
-          return be.recover(pid).then(function () { store.set(pidKey(), pid); S.me = pr; S.ob = null; $app.innerHTML = ""; render(); });
+          return be.recover(pid).then(function () { store.set(pidKey(), pid); store.set("nz:pid:last", pid); S.me = pr; S.ob = null; $app.innerHTML = ""; render(); });
         }).catch(function (e) { console.error(e); obRecoverView(t("recoverNf")); });
       };
     }
@@ -749,7 +815,7 @@
         d.querySelector("#pfdel").onclick = function () {
           if (!delArm) { delArm = true; draw(); return; }
           be.deleteProfile(S.me.pid, S.me.nick).then(function () {
-            try { localStorage.removeItem(pidKey()); } catch (e) {}
+            try { localStorage.removeItem(pidKey()); localStorage.removeItem("nz:pid:last"); } catch (e) {}
             d.remove(); S.me = null; S.nick = null; $app.innerHTML = ""; render(); say(t("deleted"));
           }).catch(function (e) { console.error(e); d.querySelector("#pferr").textContent = t("delErr"); });
         };
@@ -776,7 +842,8 @@
       }).catch(function (e) { console.error(e); S.joining = false; if (btn) btn.disabled = false; var er = document.getElementById("err"); if (er) er.textContent = t("joinErr"); });
     }
     function profileView() {
-      var dims = profOf(S.lec), P0 = S.prof = S.prof || {};
+      if (!S.prof || !Object.keys(S.prof).length) { var lp = store.get("nz:lastprof"); S.prof = lp && typeof lp === "object" ? JSON.parse(JSON.stringify(lp)) : {}; }
+      var dims = profOf(S.lec), P0 = S.prof;
       $app.innerHTML = '<div class="st" id="ob">' + demoBadge() + hero(S.lec.image, tx(S.lec, "title"), t("statsTitle"), false) +
         '<div class="body">' + langToggle() + guide("statsHi") +
         '<div class="note yel">' + t("statsNote", MIN_GROUP) + "</div>" +
@@ -791,6 +858,7 @@
       bindLang(function () { profileView(); });
       $app.querySelectorAll("[data-pd]").forEach(function (b) { b.onclick = function () { S.prof[b.getAttribute("data-pd")] = +b.getAttribute("data-pv"); var y = window.scrollY; profileView(); window.scrollTo(0, y); }; });
       document.getElementById("join").onclick = function () {
+        store.set("nz:lastprof", S.prof);
         var clean = {}; Object.keys(S.prof).forEach(function (k) { if (S.prof[k] >= 0) clean[k] = S.prof[k]; });
         finishJoin(clean);
       };
@@ -869,7 +937,7 @@
         (r && has && mine.length === 1 && r.n ? '<span class="qcs">' + t("sameShort", Math.round(100 * (r.c[mine[0]] || 0) / r.n)) + "</span>" : "");
       return '<div class="qc' + (open ? " open" : "") + '"><button class="qch" data-qc="' + esc(q.id) + '" aria-expanded="' + !!open + '"><span class="qcn">' + (i + 1) + '</span><span class="qct">' +
         (tx(q, "sub") ? "<b>" + esc(tx(q, "sub")) + "</b> " : "") + esc(tx(q, "text")) + '</span></button><div class="qcr">' + badges + "</div>" +
-        (open && r ? optRows(q, r.c, r.n, mine, true) + (q.reveal && tx(q, "explain") ? '<p class="solu"><b>' + t("solution") + "</b> " + esc(tx(q, "explain")) + "</p>" : "") + splitBlock(q, r) : "") + "</div>";
+        (open ? (r ? optRows(q, r.c, r.n, mine, true) : "") + (q.reveal && tx(q, "explain") ? '<p class="solu"><b>' + t("solution") + "</b> " + esc(tx(q, "explain")) + "</p>" : "") + (r ? splitBlock(q, r) : "") : "") + "</div>";
     }
     function sumCard(qs, my) {
       var rv = qs.some(function (q) { return q.reveal && q.correct; });
@@ -1016,18 +1084,19 @@
         if (!b) { list(); return; }
         openQ = openQ || {};
         var draw = function (a) {
-          var res = (a && a.res) || {};
+          var pub = !!(a && a.pub), res = (pub && a.res) || {}, has = !!(a && a.res && a.res[b.id]);
           if (b.mode === "umowa") {
             d.innerHTML = '<div class="sheet long ukhsheet" role="dialog" aria-modal="true" aria-labelledby="hs-t"><button class="linkbtn" id="hsback">' + t("histBack") + '</button><p class="hdate">' + esc(tx(L, "title")) + " · " + esc(fmtDate(e.at)) + '</p><h2 id="hs-t">' + esc(tx(b, "title")) + "</h2>" +
-              (a && res[b.id] ? "" : '<div class="note yel">' + t("histUkWait") + "</div>") + '<div id="hsuk"></div></div>';
+              (has ? (pub ? "" : '<div class="note yel">' + t("histHidden") + "</div>") : '<div class="note yel">' + t("histUkWait") + "</div>") + '<div id="hsuk"></div></div>';
             d.querySelector("#hsback").onclick = list;
             var hel = ukHost(); d.querySelector("#hsuk").appendChild(hel);
-            ukMount(hel, { tryb: "aplikacja", etap: a && res[b.id] ? "wyniki" : "zamkniete", jasny: true, jezyk: S.ukLang || UL, klucz: ukStoreKey(e.code, e.run), ziarno: be.uid(),
-              wyslane: { wybory: e.my[b.id + "_wybory"], flagi: e.my[b.id + "_flagi"] || [] }, grupa: res[b.id], kluczUrl: "umowa-klucz.js" });
+            ukMount(hel, { tryb: "aplikacja", etap: has ? "wyniki" : "zamkniete", jasny: true, jezyk: S.ukLang || UL, klucz: ukStoreKey(e.code, e.run), ziarno: be.uid(),
+              wyslane: { wybory: e.my[b.id + "_wybory"], flagi: e.my[b.id + "_flagi"] || [] }, grupa: pub ? res[b.id] : undefined, kluczUrl: "umowa-klucz.js" });
             return;
           }
           d.innerHTML = '<div class="sheet long" role="dialog" aria-modal="true" aria-labelledby="hs-t"><button class="linkbtn" id="hsback">' + t("histBack") + '</button><p class="hdate">' + esc(tx(L, "title")) + " · " + esc(fmtDate(e.at)) + '</p><h2 id="hs-t">' + esc(tx(b, "title")) + "</h2>" +
-            sumCard(b.questions, e.my || {}) + (a ? '<p class="small muted">' + t("tapForAll") + "</p>" : '<div class="note yel">' + t("histWait") + "</div>") +
+            sumCard(b.questions, e.my || {}) + (pub && a.summary && a.summary.n ? '<div class="note">' + t("histSum", String(a.summary.avg).replace(".", UL === "en" ? "." : ","), a.summary.of, a.summary.max) + "</div>" : "") +
+            (pub ? '<p class="small muted">' + t("tapForAll") + "</p>" : '<div class="note yel">' + t(a ? "histHidden" : "histWait") + "</div>") +
             b.questions.map(function (q, i) { return qCard(q, i, res[q.id], (e.my || {})[q.id], openQ[q.id]); }).join("") + "</div>";
           d.querySelector("#hsback").onclick = list;
           d.querySelectorAll("[data-qc]").forEach(function (x) { x.onclick = function () { var id = x.getAttribute("data-qc"); openQ[id] = !openQ[id]; draw(a); }; });
@@ -1109,7 +1178,7 @@
         var lb = e.target.closest("[data-lang]"); if (lb) S.ukLang = lb.getAttribute("data-lang");
         var nb = e.target.closest("[data-ukh]"); if (nb) ukJump(el, nb.getAttribute("data-ukh"));
       });
-      if (window.MutationObserver) new MutationObserver(function () { ukNav(el); }).observe(el, { childList: true });
+      if (window.MutationObserver) new MutationObserver(function () { ukNav(el); ukDist(el); }).observe(el, { childList: true, subtree: true });
       return el;
     }
     function ukNav(el) {
@@ -1118,6 +1187,22 @@
       var btns = (res ? '<button type="button" class="ukres" data-ukh="res">' + esc(t("ukScore")) + "</button>" : "") +
         Array.prototype.map.call(hs, function (h, i) { var a = h.firstChild ? h.firstChild.textContent : "§ " + (i + 1), sm = h.querySelector("small"); return '<button type="button" data-ukh="' + i + '" aria-label="' + esc(a + (sm ? ", " + sm.textContent : "")) + '">' + esc(a) + "</button>"; }).join("");
       bar.insertAdjacentHTML("beforeend", '<nav class="uknav" aria-label="' + esc(t("ukNav")) + '">' + btns + "</nav>");
+    }
+    /* wynik studenta na tle grupy: słupki rozkładu punktów z res.umowa, własny słupek wyróżniony */
+    function ukDist(el) {
+      var g = el._ukg, res = el.querySelector(".uk-res");
+      if (!g || !g.n || !g.rozklad || !res || res.querySelector(".ukdist")) return;
+      var bb = res.querySelector(".uk-bilans b"); if (!bb) return;
+      var me = parseInt(bb.textContent.replace("\u2212", "-"), 10), lo = Math.min(g.minimum != null ? g.minimum : -3, g.min != null ? g.min : 0), hi = g.maksimum || 30, mx = 1;
+      for (var v = lo; v <= hi; v++) mx = Math.max(mx, g.rozklad[v] || g.rozklad[String(v)] || 0);
+      var med = g.mediana != null ? Math.floor(g.mediana) : null, cols = "";
+      for (var x = lo; x <= hi; x++) {
+        var c = g.rozklad[x] || g.rozklad[String(x)] || 0, isMe = x === me;
+        cols += '<div class="udc' + (isMe ? " me" : "") + (x === med ? " med" : "") + '">' + (isMe ? '<em>' + esc(t("ukYou")) + "</em>" : "") + '<i style="height:' + (c ? Math.max(4, Math.round(80 * c / mx)) : 0) + 'px"></i><span>' + (x % 5 === 0 || isMe ? String(x).replace("-", "\u2212") : "") + "</span></div>";
+      }
+      var box = document.createElement("div"); box.className = "ukdist";
+      box.innerHTML = '<p class="udt">' + esc(t("ukDistT")) + '</p><div class="udcols" role="img" aria-label="' + esc(t("ukDistAria", me, String(g.mediana).replace(".", ","), g.n)) + '">' + cols + '</div><p class="udcap">' + esc(t("ukDistCap")) + "</p>";
+      var h3s = res.querySelectorAll("h3"); res.insertBefore(box, h3s[1] || null);
     }
     function ukJump(el, k) {
       var tg = k === "res" ? el.querySelector(".uk-res") : el.querySelectorAll(".uk-sheet .uk-h3")[+k], bar = el.querySelector(".uk-bar");
@@ -1128,7 +1213,8 @@
       tg.setAttribute("tabindex", "-1"); try { tg.focus({ preventScroll: true }); } catch (er) {}
     }
     function ukMount(el, o) {
-      if (!window.UmowaReels) { el.innerHTML = '<p class="body">' + esc(t("connErr")) + "</p>"; return; }
+      el._ukg = o.etap === "wyniki" ? o.grupa : null;
+      if (!window.UmowaReels) { el.innerHTML = '<p class="body">' + esc(t("ukMissing")) + "</p>"; return; }
       window.UmowaReels.mount(el, o); ukNav(el);
     }
     function attachUk(uk, k) {
@@ -1243,9 +1329,15 @@
 
     if (!code) return askCode();
     be.init().then(function () {
-      var pid = PREVIEW ? null : store.get(pidKey());
+      var pid = PREVIEW ? null : store.get(pidKey()), last = PREVIEW ? null : store.get("nz:pid:last");
+      /* telefon dostał od Firebase nowy identyfikator, ale pamięta profil: dopisujemy nowy identyfikator do profilu zamiast prosić o nick */
+      var relink = !pid && last;
+      if (pid && !last) store.set("nz:pid:last", pid);
       if (PREVIEW) { S.me = { pid: "", nick: t("previewNick"), av: AVATARS[0] }; S.meReady = true; }
-      else (pid ? be.getProfile(pid) : Promise.resolve(null)).then(function (pr) {
+      else (pid || last ? be.getProfile(pid || last).then(function (pr) {
+        if (!pr || !relink) return pr;
+        return be.recover(last).then(function () { store.set(pidKey(), last); return pr; }, function (e) { console.error(e); return null; });
+      }) : Promise.resolve(null)).then(function (pr) {
         S.me = pr; S.meReady = true;
         if (pr && S.run !== null && store.get(joinedKey())) S.nick = pr.nick;
         render();
@@ -1300,6 +1392,7 @@
       $app.innerHTML = '<div class="setup">' + demoBadge() + '<p class="eyebrow">Panel prowadzącej</p><h1>Sesja wykładu</h1>' +
         '<div class="field"><label for="lec">Wykład</label><select id="lec">' + keys.map(function (k) { return '<option value="' + esc(k) + '">' + esc(window.WYKLADY[k].title) + "</option>"; }).join("") + "</select></div>" +
         '<div class="field"><label for="kod">Kod sesji</label><input id="kod" maxlength="6" autocomplete="off" autocapitalize="characters"></div>' +
+        '<div class="field"><label for="grp">Nazwa grupy (nieobowiązkowa)</label><input id="grp" maxlength="40" autocomplete="off" placeholder="przykładowo FOL, grupa 2"></div>' +
         '<div class="field"><label for="slang">Język sesji na telefonach</label><select id="slang"><option value="pl">Polski</option><option value="en">English</option></select></div>' +
         '<p class="small muted">Student może sam przełączyć język na swoim telefonie. Pytania pokazują się w wybranym języku, jeśli wykład ma tłumaczenie.</p>' +
         '<p class="small muted">Kod jest stały dla wykładu, więc kod QR na slajdzie zawsze prowadzi do tej sesji.</p>' +
@@ -1319,8 +1412,8 @@
       sel.onchange = function () { kod.value = defCode(sel.value); slang.value = defLang(sel.value); box.innerHTML = ""; };
       var create = function (code, lec, existed) {
         err.textContent = "Przygotowuję sesję…";
-        (existed ? archiveSession(code, existed).catch(function (e) { console.error(e); }) : Promise.resolve()).then(function () { return existed ? be.updateSession(code, { phase: "end", open: null, openQs: {}, openMulti: [] }) : null; }).then(function () { return be.resetSession(code); }).then(function () {
-          return be.createSession(code, { lecture: lec, cur: -1, phase: "lobby", open: null, openQs: {}, openMulti: [], res: {}, shown: [], run: Date.now().toString(36), lang: slang.value });
+        (existed ? parkSession(code, existed).catch(function (e) { console.error(e); }) : Promise.resolve()).then(function () { return existed ? be.updateSession(code, { phase: "end", open: null, openQs: {}, openMulti: [] }) : null; }).then(function () { return be.resetSession(code); }).then(function () {
+          return be.createSession(code, { lecture: lec, cur: -1, phase: "lobby", open: null, openQs: {}, openMulti: [], res: {}, shown: [], run: Date.now().toString(36), lang: slang.value, group: document.getElementById("grp").value.trim().slice(0, 40) });
         }).then(function () { start(code); })
           .catch(function (e) { console.error(e); err.textContent = "Nie udało się utworzyć sesji. Sprawdź reguły bazy i adres e-mail."; });
       };
@@ -1330,12 +1423,14 @@
         err.textContent = "";
         be.getSession(code).then(function (s) {
           if (!s) return create(code, lec);
-          box.innerHTML = '<div class="note yel" style="margin-top:18px">Sesja ' + esc(code) + " już istnieje" + (s.phase === "end" ? " i jest zakończona" : "") + ". Możesz do niej wrócić albo zacząć od zera. Start od zera usuwa uczestników, odpowiedzi i pytania z poprzedniego razu.</div>" +
-            '<button class="btn dark" id="cont">Wróć do tej sesji</button><button class="btn ghost" id="fresh" style="margin-top:10px">Zacznij od zera</button>';
+          box.innerHTML = '<div class="note yel" style="margin-top:18px">Sesja ' + esc(code) + " już istnieje" + (s.phase === "end" ? " i jest zakończona" : "") + "." + (s.group ? " Ostatnia grupa to „" + esc(s.group) + "”." : "") + " Możesz do niej wrócić albo zacząć od zera z nową grupą. Start od zera odkłada obecną grupę razem z uczestnikami i odpowiedziami. Wrócisz do niej przyciskiem „Wznów tę grupę” w „Wyniki grup”.</div>" +
+            '<button class="btn dark" id="cont">Wróć do tej sesji</button><button class="btn ghost" id="fresh" style="margin-top:10px">Zacznij od zera z nową grupą</button><button class="btn ghost" id="grlist" style="margin-top:10px">Wyniki grup</button>';
+          document.getElementById("grlist").onclick = function () { openGroups(code); };
+          document.getElementById("grlist").textContent = "Wyniki grup i wznawianie";
           document.getElementById("cont").onclick = function () { start(code); };
           var fr = document.getElementById("fresh"), armed = false;
           fr.onclick = function () {
-            if (!armed) { armed = true; fr.textContent = "Kliknij jeszcze raz: usuń dane i zacznij od zera"; fr.classList.add("danger"); setTimeout(function () { armed = false; fr.textContent = "Zacznij od zera"; fr.classList.remove("danger"); }, 5000); return; }
+            if (!armed) { armed = true; fr.textContent = "Kliknij jeszcze raz: odłóż tę grupę i zacznij od zera"; fr.classList.add("danger"); setTimeout(function () { armed = false; fr.textContent = "Zacznij od zera z nową grupą"; fr.classList.remove("danger"); }, 5000); return; }
             create(code, lec, s);
           };
         }).catch(function (e) { console.error(e); err.textContent = "Nie udało się sprawdzić sesji. Sprawdź połączenie."; });
@@ -1358,7 +1453,7 @@
     }
     function start(code) {
       ukLoadKey();
-      P.code = code; preview(code); try { sessionStorage.setItem("nz:hostcode", code); } catch (e) {}
+      P.code = code; preview(PILOT ? null : code); try { sessionStorage.setItem("nz:hostcode", code); } catch (e) {}
       [P.unS, P.unP, P.unA, P.unK].forEach(function (u) { if (u) u(); });
       P.acks = {}; if (be.watchAcks) P.unK = be.watchAcks(code, function (a) { P.acks = a || {}; render(); });
       P.unS = be.watchSession(code, function (s) {
@@ -1392,9 +1487,13 @@
       var it = P.items[i];
       upd({ cur: i, phase: i < 0 ? "lobby" : it.type === "intro" ? "intro" : "ready", open: null, openQs: {}, openMulti: [], split: null });
     }
-    function archiveSession(code, s) {
-      if (!s || !s.res || !Object.keys(s.res).length) return Promise.resolve();
-      return be.saveArchive(code + "_" + (s.run || "x"), { lecture: s.lecture, lang: s.lang || "pl", run: s.run || "", res: s.res, shown: (s.shown || []).map(function (x) { return { text: x.text || "" }; }) });
+    /* wyniki grupy trafiają do archives/{kod_przebieg}; nicki zostają tylko w panelu, archiwum ich nie zapisuje */
+    function archiveSession(code, s, sm, np) {
+      if (!s || (!(s.res && Object.keys(s.res).length) && !np)) return Promise.resolve();
+      sm = sm || s.summary || null;
+      var safe = sm ? { of: sm.of, n: sm.n, avg: sm.avg, max: sm.max, topN: sm.topN != null ? sm.topN : (sm.top || []).length } : null;
+      return be.saveArchive(code + "_" + (s.run || "x"), { code: code, group: s.group || "", lecture: s.lecture, lang: s.lang || "pl", run: s.run || "", res: s.res,
+        shown: (s.shown || []).map(function (x) { return { text: x.text || "" }; }), summary: safe, players: np != null ? np : s.nPlayers || 0, from: s.from || "", pub: !!s.pub, savedAt: Date.now() });
     }
     function nPlayers() { var o = {}; Object.keys(P.players).forEach(function (k) { o[P.players[k].pid || k] = 1; }); return Object.keys(o).length; }
     function openPatch(it) {
@@ -1509,21 +1608,24 @@
     }
 
     /* ---------- koniec sesji: średnia poprawnych odpowiedzi i wykresy kołowe ---------- */
-    function scoreQs(res) { return allQuestions(P.lec).filter(function (q) { return q.reveal && q.correct && q.correct.length && (!res || res[q.id]); }); }
-    function scoreSummary(list) {
-      var qs = scoreQs(P.sess.res || {}); if (!qs.length) return null;
+    function scoreQs(res, lec) { return allQuestions(lec || P.lec).filter(function (q) { return q.reveal && q.correct && q.correct.length && (!res || res[q.id]); }); }
+    function scoreSummary(list, res, lec, players) {
+      if (arguments.length < 2) { res = P.sess.res || {}; lec = P.lec; players = P.players; }
+      if (!lec) return null;
+      var qs = scoreQs(res || {}, lec); if (!qs.length) return null;
       var by = {};
       list.forEach(function (a) {
-        var q = qs.filter(function (x) { return x.id === a.qid; })[0], pl = P.players[a.uid]; if (!q || !pl) return;
-        var who = pl.pid || a.uid, r = by[who] = by[who] || { nick: pl.nick, ok: 0, seen: {} };
+        var q = qs.filter(function (x) { return x.id === a.qid; })[0], pl = players ? players[a.uid] : null; if (!q || (players && !pl)) return;
+        var who = pl ? pl.pid || a.uid : a.uid, r = by[who] = by[who] || { nick: pl ? pl.nick : "", ok: 0, seen: {} };
         if (r.seen[q.id]) return; r.seen[q.id] = 1;
         if (same(Array.isArray(a.choice) ? a.choice : [], q.correct)) r.ok++;
       });
       var rows = Object.keys(by).map(function (k) { return by[k]; }); if (!rows.length) return null;
       var max = Math.max.apply(null, rows.map(function (r) { return r.ok; }));
       var sum = rows.reduce(function (a, r) { return a + r.ok; }, 0);
-      return { of: qs.length, n: rows.length, avg: Math.round(10 * sum / rows.length) / 10, max: max,
-        top: max > 0 ? rows.filter(function (r) { return r.ok === max; }).map(function (r) { return r.nick; }).sort().slice(0, 8) : [] };
+      var best = max > 0 ? rows.filter(function (r) { return r.ok === max; }) : [];
+      return { of: qs.length, n: rows.length, avg: Math.round(10 * sum / rows.length) / 10, max: max, topN: best.length,
+        top: best.map(function (r) { return r.nick; }).filter(Boolean).sort().slice(0, 8) };
     }
     var PIE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#6a4ce2"];
     function donut(counts, n) {
@@ -1554,25 +1656,141 @@
         '<div class="pbody">' + donut(opts.map(function (o, i) { return r.c[i] || 0; }), n) + '<ul class="pleg">' + leg + "</ul></div></article>";
     }
     function endPanel(s) {
-      var res = s.res || {}, qs = allQuestions(P.lec).filter(function (q) { return res[q.id]; }), sm = s.summary;
+      return pcard("KONIEC", "Sesja zakończona", "Studenci widzą podsumowanie w Mój profil, w Moje ćwiczenia. Wyniki tej grupy są zapisane razem z wynikami innych grup tego kodu.") + pubBtn(s.pub) + '<button class="btn ghost grbtn2" id="grbtn">Wyniki wszystkich grup ' + esc(P.code) + "</button>" + resultsBody(P.lec, s.res || {}, s.summary, true);
+    }
+    function resultsBody(lec, res, sm, nicks) {
+      var qs = allQuestions(lec).filter(function (q) { return res[q.id]; });
       var tiles = "";
-      if (sm && sm.n) {
+      if (sm && sm.n && !nicks) {
+        tiles = '<div class="etiles"><div class="etile"><p class="eye">Średnio poprawnych odpowiedzi</p><p class="ebig">' + num(sm.avg) + ' <small>z ' + sm.of + "</small></p><p class=\"esub\">Liczone dla " + sm.n + " " + osob(sm.n) + " w pytaniach z poprawną odpowiedzią.</p></div>" +
+          '<div class="etile"><p class="eye">Najwięcej poprawnych odpowiedzi</p><p class="ebig">' + sm.max + ' <small>z ' + sm.of + '</small></p><p class="esub">' + (sm.topN || 0) + " " + osob(sm.topN || 0) + " z takim wynikiem. Nicki nie są zapisywane w archiwum.</p></div></div>";
+      } else if (sm && sm.n) {
         tiles = '<div class="etiles"><div class="etile"><p class="eye">Średnio poprawnych odpowiedzi</p><p class="ebig">' + num(sm.avg) + ' <small>z ' + sm.of + "</small></p><p class=\"esub\">Liczone dla " + sm.n + " " + osob(sm.n) + " w pytaniach z poprawną odpowiedzią.</p></div>" +
           '<div class="etile"><p class="eye">Najwięcej poprawnych odpowiedzi</p>' + (sm.top && sm.top.length ? (P.showTop ? '<p class="ebig">' + sm.top.map(esc).join(", ") + '</p><p class="esub">' + sm.max + " z " + sm.of + ' poprawnych. <button class="linkbtn" id="toptog">Ukryj nicki</button></p>' :
             '<p class="ebig">' + sm.max + ' <small>z ' + sm.of + '</small></p><p class="esub">' + sm.top.length + " " + osob(sm.top.length) + ' z takim wynikiem. <button class="linkbtn" id="toptog">Pokaż nicki</button></p>') : '<p class="ebig">0</p><p class="esub">Nikt nie wybrał poprawnej odpowiedzi.</p>') + "</div></div>";
       }
-      var ukc = P.lec.blocks.filter(function (b) { return b.mode === "umowa" && res[b.id]; }).map(function (b) {
+      var ukc = lec.blocks.filter(function (b) { return b.mode === "umowa" && res[b.id]; }).map(function (b) {
         var r = res[b.id];
         return '<article class="piec"><p class="pey">Umowa</p><h3 class="pqt">' + esc(tx(b, "title")) + '</h3><p class="ebig">Mediana ' + num(r.mediana) + ' pkt</p><p class="esub">Wysłane umowy ' + r.n + ". Najwyższy wynik " + num(r.max) + " pkt.</p></article>";
       }).join("");
-      return pcard("KONIEC", "Sesja zakończona", "Studenci widzą podsumowanie w Mój profil, w Moje ćwiczenia.") + tiles +
-        '<div class="pies">' + ukc + qs.map(function (q, i) { return pieCard(q, res[q.id], i + 1); }).join("") + "</div>";
+      return tiles + '<div class="pies">' + ukc + qs.map(function (q, i) { return pieCard(q, res[q.id], i + 1); }).join("") + "</div>";
+    }
+    /* ---------- odkładanie grupy: wyniki do archives, pełny stan (uczestnicy i odpowiedzi) do parked, widoczne tylko dla prowadzącej ---------- */
+    function parkSession(code, s, snap) {
+      if (!s) return Promise.resolve();
+      return (snap ? Promise.resolve(snap) : be.snapshot(code)).then(function (sn) {
+        var np = Object.keys(sn.players || {}).length, na = Object.keys(sn.answers || {}).length;
+        var sm = s.summary || scoreSummary(Object.keys(sn.answers || {}).map(function (k) { return sn.answers[k]; }), s.res || {}, window.WYKLADY[s.lecture], sn.players || {});
+        var jobs = [archiveSession(code, s, sm, np || s.nPlayers || 0)];
+        if (np || na) {
+          var data = { code: code, run: s.run || "", group: s.group || "", lecture: s.lecture, lang: s.lang || "pl", res: s.res || {}, shown: s.shown || [], cur: s.cur == null ? -1 : s.cur, from: s.from || "", pub: !!s.pub, players: sn.players || {}, answers: sn.answers || {}, savedAt: Date.now() };
+          try { if (JSON.stringify(data).length > 900000) { data.answers = {}; data.big = true; } } catch (e) {}
+          jobs.push(be.saveParked(code + "_" + (s.run || "x"), data));
+        }
+        return Promise.all(jobs);
+      });
+    }
+    /* podsumowanie grupy w „Moje ćwiczenia” jest ukryte, dopóki prowadząca go nie udostępni */
+    function setPub(code, run, on) {
+      var jobs = [be.updateArchive(code + "_" + (run || "x"), { pub: !!on }).catch(function (e) { console.error(e); return "nf"; })];
+      if (P.code === code && P.sess && P.sess.run === run) jobs.push(be.updateSession(code, { pub: !!on }));
+      return Promise.all(jobs);
+    }
+    function pubBtn(on) {
+      return '<button class="pubbtn' + (on ? " on" : "") + '" id="pubtog" aria-pressed="' + !!on + '">' + (on ? "✓ Podsumowanie udostępnione studentom tej grupy. Kliknij, aby ukryć." : "Podsumowanie jest ukryte przed studentami. Kliknij, aby udostępnić je tej grupie w Moje ćwiczenia.") + "</button>";
+    }
+    function resumeGroup(code, a, done) {
+      var same = false;
+      return be.getSession(code).then(function (cur) {
+        same = !!(cur && cur.run && cur.run === a.run && cur.phase !== "end");
+        if (same || !cur) return null;
+        return parkSession(code, cur).then(function () { return be.updateSession(code, { phase: "end", open: null, openQs: {}, openMulti: [] }); }).then(function () { return be.resetSession(code); });
+      }).then(function () { return same ? null : be.getParked(a.id); }).then(function (pk) {
+        if (same) return null;
+        var src = pk || a, run = pk && !pk.big ? pk.run : Date.now().toString(36), cur = pk && pk.cur != null ? pk.cur : -1;
+        return be.createSession(code, { lecture: src.lecture, lang: src.lang || "pl", group: src.group || "", run: run, from: pk && !pk.big ? (pk.from || "") : a.id,
+          res: src.res || {}, shown: pk ? pk.shown || [] : [], cur: cur, pub: !!(a.pub || (pk && pk.pub)), phase: cur >= 0 ? "pause" : "lobby", open: null, openQs: {}, openMulti: [], openSeq: Date.now() })
+          .then(function () { return pk && !pk.big ? be.restoreSnap(code, pk) : null; });
+      }).then(function () { P.aKey = null; if (done) done(); start(code); });
     }
 
-    function qrHtml() { return '<div class="qrbox"><div id="qr"></div><p class="url">' + esc(sessionUrl(P.code).replace(/^https?:\/\//, "")) + '</p><p class="small muted">albo kod <b>' + esc(P.code) + "</b></p></div>"; }
+    /* ---------- wyniki zapisanych grup tego samego kodu ---------- */
+    function runDate(a) {
+      var ms = parseInt(a.run, 36); if (!ms || ms < 1.6e12) return "";
+      try { return new Date(ms).toLocaleString("pl-PL", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; }
+    }
+    function openGroups(code) {
+      var old = document.getElementById("grov"); if (old) old.parentNode.removeChild(old);
+      var d = document.createElement("div"); d.className = "goverlay"; d.id = "grov"; document.body.appendChild(d);
+      var list = null, sel = null, fail = false, parked = {}, curRun = P.code === code && P.sess ? P.sess.run : null, busy = false, armId = null;
+      var close = function () { if (d.parentNode) d.parentNode.removeChild(d); };
+      var draw = function () {
+        var head = '<div class="gh2"><h2>Wyniki grup · ' + esc(code) + '</h2><button id="grclose">Zamknij</button></div>';
+        if (fail) { d.innerHTML = '<div class="games groups">' + head + "<p>Nie udało się wczytać zapisanych grup. Sprawdź połączenie.</p></div>"; }
+        else if (!list) { d.innerHTML = '<div class="games groups">' + head + "<p>Wczytuję zapisane grupy…</p></div>"; }
+        else if (sel) {
+          var a = list.filter(function (x) { return x.id === sel; })[0], lec = a && window.WYKLADY[a.lecture], keep = CL;
+          CL = a && a.lang === "en" ? "en" : "pl";
+          var body = lec ? resultsBody(lec, a.res || {}, a.summary, false) : "<p>Tego wykładu nie ma już w wyklady.js.</p>";
+          CL = keep;
+          d.innerHTML = '<div class="games groups wide">' + head + '<button class="linkbtn" id="grback">← Wszystkie grupy</button>' +
+            '<p class="eyebrow">' + esc(lec ? lec.title : a.lecture) + "</p><h2>" + esc(a.group || "Grupa bez nazwy") + '</h2><p class="small muted">' + esc(runDate(a)) + (a.players ? " · " + a.players + " " + osob(a.players) : "") + "</p>" + pubBtn(a.pub) + body + "</div>";
+        } else {
+          var rows = list.map(function (a) {
+            var lec = window.WYKLADY[a.lecture], nq = Object.keys(a.res || {}).length, sm = a.summary;
+            var now = curRun && a.run === curRun, later = list.some(function (x) { return x.from === a.id; });
+            return '<div class="grwrap"><button class="grow" data-gr="' + esc(a.id) + '"><span class="grn">' + esc(a.group || "Grupa bez nazwy") + (now ? ' <em class="grnow">teraz w sesji</em>' : "") + '</span><span class="grd">' + esc(runDate(a)) + " · " + esc(lec ? lec.title : a.lecture) + "</span>" +
+              '<span class="grs">' + (a.players ? a.players + " " + osob(a.players) + " · " : "") + "pytania z wynikami " + nq + (sm && sm.n ? " · średnio " + num(sm.avg) + " z " + sm.of + " poprawnych" : "") + (later ? " · kontynuowana później" : "") + '</span><span class="hra" aria-hidden="true">›</span></button>' +
+              (now ? "" : '<button class="grres' + (armId === a.id ? " arm" : "") + '" data-res="' + esc(a.id) + '">' + (armId === a.id ? "Kliknij jeszcze raz, aby wznowić" : "Wznów tę grupę") + "</button>") +
+              (now ? "" : '<p class="grhow">' + (parked[a.id] ? "Wraca z uczestnikami i odpowiedziami. Telefony studentów od razu są w grze." : "Wracają same wyniki. Studenci dołączają jeszcze raz jednym kliknięciem.") + "</p>") + "</div>";
+          }).join("");
+          d.innerHTML = '<div class="games groups">' + head + '<p class="small muted">Każda grupa zapisuje się przy Zakończ i przy Zacznij od zera, razem z uczestnikami i odpowiedziami. Wznowienie odkłada grupę, która jest teraz w sesji, i przywraca wybraną od miejsca, w którym skończyła. Najnowsza grupa jest na górze.</p>' + (busy ? '<p class="note yel">Przywracam grupę…</p>' : "") +
+            (list.length ? rows : "<p>Nie ma jeszcze zapisanych grup dla tego kodu.</p>") + "</div>";
+        }
+        var c = d.querySelector("#grclose"); if (c) c.onclick = close;
+        var bk = d.querySelector("#grback"); if (bk) bk.onclick = function () { sel = null; draw(); };
+        var pt = d.querySelector("#pubtog"); if (pt && sel) pt.onclick = function () {
+          var a = list.filter(function (x) { return x.id === sel; })[0]; if (!a) return;
+          var nv = !a.pub; setPub(code, a.run, nv).then(function () { a.pub = nv; draw(); }).catch(function (e) { console.error(e); alertBox("Nie udało się zmienić widoczności. Sprawdź połączenie."); });
+        };
+        d.querySelectorAll("[data-gr]").forEach(function (x) { x.onclick = function () { sel = x.getAttribute("data-gr"); draw(); d.scrollTop = 0; }; });
+        d.querySelectorAll("[data-res]").forEach(function (x) {
+          x.onclick = function () {
+            var id = x.getAttribute("data-res");
+            if (busy) return;
+            if (armId !== id) { armId = id; draw(); setTimeout(function () { if (armId === id) { armId = null; draw(); } }, 6000); return; }
+            busy = true; armId = null; draw();
+            var a = list.filter(function (y) { return y.id === id; })[0];
+            resumeGroup(code, a, close).catch(function (e) { console.error(e); busy = false; fail = false; draw(); alertBox("Nie udało się wznowić grupy. Sprawdź połączenie i reguły bazy."); });
+          };
+        });
+      };
+      d.onclick = function (e) { if (e.target === d) close(); };
+      draw();
+      Promise.all([be.listArchives(code), be.listParked ? be.listParked(code).catch(function () { return []; }) : Promise.resolve([])]).then(function (r) {
+        var l = r[0]; r[1].forEach(function (id) { parked[id] = true; });
+        list = l.sort(function (a, b) { return (parseInt(b.run, 36) || 0) - (parseInt(a.run, 36) || 0); }); draw();
+      }).catch(function (e) { console.error(e); fail = true; draw(); });
+    }
+
+    function pilotUrl(code) { return location.origin + location.pathname + "?p=" + encodeURIComponent(code) + "#pilot"; }
+    function pilotView() {
+      var s = P.sess, ph = s.phase, it = P.items[s.cur], N = nPlayers();
+      var PH = { lobby: "POCZEKALNIA", ready: "START", open: "GŁOSOWANIE", closed: "ZAMKNIĘTE", results: "WYNIKI", reveal: "WYNIKI", pause: "PAUZA", end: "KONIEC" };
+      var ttl = !it ? tx(P.lec, "title") : it.type === "intro" ? "Wstęp · " + tx(it.block, "title") : tx(it.block, "title") + (it.type === "q" || it.part ? " · " + partLabel(it) : "");
+      var who = it && it.type !== "intro" ? answered(it) : 0;
+      var big = s.cur < 0 || ph === "lobby" ? N + " " + osob(N) + " w sesji" : ph === "open" ? who + " z " + N + (it && it.type === "umowa" ? " wysłało umowę" : " odpowiedziało") :
+        ph === "closed" ? who + " " + (it && it.type === "umowa" ? "wysłanych umów" : "odpowiedzi") : ph === "results" || ph === "reveal" ? "Wyniki na telefonach" : ph === "pause" ? "Telefony czekają" : ph === "ready" ? "Gra czeka na otwarcie" : ph === "end" ? "Sesja zakończona" : "";
+      var gno = it ? P.lec.blocks.indexOf(it.block) + 1 : 0;
+      return '<p class="pph">' + (gno ? "GRA " + gno + " · " : "") + (PH[ph] || ph) + '</p><h1 class="pti">' + esc(ttl) + '</h1><p class="pbig">' + esc(big) + "</p>";
+    }
+
+    function qrHtml() { return '<div class="qrbox"><div id="qr"></div><p class="url">' + esc(sessionUrl(P.code).replace(/^https?:\/\//, "")) + '</p><p class="small muted">albo kod <b>' + esc(P.code) + "</b></p>" +
+      (PILOT ? "" : '<details class="pilotqr"><summary>Pilot na Twój telefon (tylko dla prowadzącej)</summary><div id="qrp"></div><p class="small muted">Zeskanuj telefonem i zaloguj się tym samym kontem Google. Pilot steruje tą samą sesją co panel.</p></details>') + "</div>"; }
     function drawQr(size) {
       var el = document.getElementById("qr"); if (!el) return;
       if (window.QRCode) new window.QRCode(el, { text: sessionUrl(P.code), width: size, height: size, colorDark: "#141414", colorLight: "#ffffff" });
+      var ep = document.getElementById("qrp"); if (ep && window.QRCode) new window.QRCode(ep, { text: pilotUrl(P.code), width: 180, height: 180, colorDark: "#141414", colorLight: "#ffffff" });
       else el.textContent = "Kod QR niedostępny";
     }
 
@@ -1838,7 +2056,7 @@
     }
     function summaryHtml() {
       var ins = insights();
-      return '<div class="goverlay" id="sov"><div class="games summary"><div class="gh2"><h2>Podsumowanie głosowań</h2><button id="sclose">Zamknij</button></div>' +
+      return '<div class="goverlay" id="sov"><div class="games summary"><div class="gh2"><h2>Podsumowanie głosowań</h2><button id="grbtn">Wyniki grup</button><button id="sclose">Zamknij</button></div>' +
         (ins.length ? "<ol>" + ins.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ol>" :
           '<p>Na razie za mało danych. Wnioski pojawią się po pokazaniu wyników pytań, na które odpowiedziało co najmniej ' + MIN_GROUP + " osób w grupie.</p>") +
         '<p class="small muted">Wnioski liczy aplikacja z wyników zbiorczych pokazanych pytań. Pomija grupy mniejsze niż ' + MIN_GROUP + " osób. Różnica w odpowiedziach nie mówi nic o jej przyczynie.</p>" +
@@ -1902,7 +2120,13 @@
       var shownIds0 = (P.sess.shown || []).map(function (x) { return x.id; });
       var newQ = P.qs.filter(function (q) { return q.status === "new" && shownIds0.indexOf(q.id) < 0; }).length;
       var N = nPlayers();
-      $app.innerHTML = '<div class="pn">' + demoBadge() + '<div class="top"><div class="brand"><span class="lbl">Sesja</span><span class="code">' + esc(P.code) + "</span></div>" +
+      if (PILOT) {
+        $app.innerHTML = '<div class="pn pilot">' + demoBadge() + '<div class="top"><div class="brand"><span class="lbl">' + (P.sess.group ? esc(P.sess.group) : "Pilot") + '</span><span class="code">' + esc(P.code) + "</span></div>" +
+          '<span class="pill">' + ICON.people + "<b>" + N + "</b></span>" + '<span class="sp"></span><button id="gbtn">' + ICON.games + "Gry</button></div>" +
+          '<main class="main">' + pilotView() + "</main>" + ctrl() + "</div>" +
+          (P.gOpen ? '<div class="goverlay" id="gov">' + gamesHtml(false) + "</div>" : "") + (P.confirmNext != null ? confirmHtml() : "");
+      } else
+      $app.innerHTML = '<div class="pn">' + demoBadge() + '<div class="top"><div class="brand"><span class="lbl">' + (P.sess.group ? esc(P.sess.group) : "Sesja") + "</span>" + '<span class="code">' + esc(P.code) + "</span></div>" +
         '<span class="pill">' + ICON.people + "<b>" + N + "</b> " + osob(N) + "</span>" + (P.sess.lang === "en" ? '<span class="pill">EN</span>' : "") + '<span class="sp"></span>' +
         '<div class="tgroup"><button id="gbtn">' + ICON.games + "Gry</button>" +
         '<button id="qbtn" class="' + (newQ ? "hasq" : "") + '">' + ICON.chat + "Pytania" + (newQ ? '<span class="badge">' + newQ + "</span>" : "") + "</button>" +
@@ -1921,6 +2145,8 @@
       on("qrbtn", function () { P.qr = true; render(); });
       on("qbtn", function () { P.qOpen = !P.qOpen; render(); });
       on("sbtn", function () { P.sOpen = true; render(); });
+      on("grbtn", function () { P.sOpen = false; render(); openGroups(P.code); });
+      on("pubtog", function () { var nv = !P.sess.pub; setPub(P.code, P.sess.run, nv).then(function (r) { if (r[0] === "nf") alertBox("Wyniki tej grupy nie są jeszcze zapisane. Kliknij Zakończ, a potem udostępnij podsumowanie."); }); });
       on("sclose", function () { P.sOpen = false; render(); });
       on("scopy", function () {
         var t = dataForClaude(), msg = document.getElementById("smsg");
@@ -1962,10 +2188,9 @@
         if (!P.endArm) { P.endArm = true; render(); setTimeout(function () { P.endArm = false; render(); }, 5000); return; }
         P.endArm = false;
         var sm = null;
-        be.allAnswers(P.code).then(function (list) { sm = scoreSummary(list); }, function (e) { console.error(e); })
-          .then(function () { return archiveSession(P.code, P.sess); })
+        be.snapshot(P.code).then(function (sn) { sm = scoreSummary(Object.keys(sn.answers).map(function (k) { return sn.answers[k]; })); return parkSession(P.code, Object.assign({}, P.sess, { summary: sm }), sn); })
           .catch(function (e) { console.error(e); alertBox("Nie udało się zapisać podsumowania dla studentów. Sesja i tak się zakończy."); })
-          .then(function () { var pt = { phase: "end", open: null, openQs: {}, openMulti: [], split: null }; if (sm) pt.summary = sm; return upd(pt); })
+          .then(function () { var pt = { phase: "end", open: null, openQs: {}, openMulti: [], split: null, nPlayers: nPlayers() }; if (sm) pt.summary = sm; return upd(pt); })
           .then(function () { return be.resetSession(P.code); }).catch(function (e) { console.error(e); });
       });
       $app.querySelectorAll("[data-split]").forEach(function (x) { x.onclick = function () { var v = x.getAttribute("data-split"); upd({ split: v || null }); }; });
@@ -1999,6 +2224,7 @@
     var u = be.hostUser();
     var resume = function () {
       var c = null; try { c = sessionStorage.getItem("nz:hostcode"); } catch (e) {}
+      if (PILOT) { var pq = new URLSearchParams(location.search).get("p"); if (pq) c = pq.toUpperCase().replace(/[^A-Z0-9]/g, ""); }
       if (!c) return setup();
       be.getSession(c).then(function (s) { if (s) start(c); else setup(); }).catch(function () { setup(); });
     };
