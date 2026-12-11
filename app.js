@@ -7,8 +7,12 @@
   function dot(x) { x = String(x); return /[.!?]$/.test(x) ? x : x + "."; }
   var DEMO = !window.FIREBASE_CONFIG;
   /* #pilot: uproszczony panel na telefon prowadzącej, działa równolegle z panelem na komputerze */
-  var PILOT = location.hash === "#pilot";
-  var IS_PANEL = location.hash === "#panel" || PILOT;
+  /* pilot: link #pilot albo zwykły panel na wąskim ekranie (telefon); wybór „Panel” / „Ten ekran jako pilot” zapamiętuje urządzenie */
+  var IS_PANEL = location.hash === "#panel" || location.hash === "#pilot";
+  var PILOT = location.hash === "#pilot" || (IS_PANEL && (function () {
+    var v = null; try { v = localStorage.getItem("nz:pilot"); } catch (e) {}
+    return v === "1" || (v !== "0" && window.innerWidth < 760);
+  })());
   if (PILOT) document.documentElement.classList.add("pilotmode");
   var PREVIEW = new URLSearchParams(location.search).has("podglad");
   if (PREVIEW) {
@@ -1469,7 +1473,7 @@
     }
     function start(code) {
       ukLoadKey();
-      P.code = code; preview(PILOT ? null : code); try { sessionStorage.setItem("nz:hostcode", code); } catch (e) {}
+      P.code = code; preview(PILOT ? null : code); try { sessionStorage.setItem("nz:hostcode", code); localStorage.setItem("nz:hostcode:last", code); } catch (e) {}
       [P.unS, P.unP, P.unA, P.unK].forEach(function (u) { if (u) u(); });
       P.acks = {}; if (be.watchAcks) P.unK = be.watchAcks(code, function (a) { P.acks = a || {}; render(); });
       P.unS = be.watchSession(code, function (s) {
@@ -1798,11 +1802,16 @@
       var big = s.cur < 0 || ph === "lobby" ? N + " " + osob(N) + " w sesji" : ph === "open" ? who + " z " + N + (it && it.type === "umowa" ? " wysłało umowę" : " odpowiedziało") :
         ph === "closed" ? who + " " + (it && it.type === "umowa" ? "wysłanych umów" : "odpowiedzi") : ph === "results" || ph === "reveal" ? "Wyniki na telefonach" : ph === "pause" ? "Telefony czekają" : ph === "ready" ? "Gra czeka na otwarcie" : ph === "end" ? "Sesja zakończona" : "";
       var gno = it ? P.lec.blocks.indexOf(it.block) + 1 : 0;
-      return '<p class="pph">' + (gno ? "GRA " + gno + " · " : "") + (PH[ph] || ph) + '</p><h1 class="pti">' + esc(ttl) + '</h1><p class="pbig">' + esc(big) + "</p>";
+      var qsP = !it || ph === "end" ? [] : it.type === "q" ? [it.q] : it.type === "group" ? qsOf(it) : [];
+      var qhtml = qsP.map(function (q) {
+        var no = it.block.questions.indexOf(q) + 1;
+        return '<div class="pq1"><p class="pqx">' + (it.block.questions.length > 1 ? "<b>" + no + ".</b> " : "") + esc(tx(q, "text")) + "</p>" + plainRows(q) + "</div>";
+      }).join("");
+      return '<p class="pph">' + (gno ? "GRA " + gno + " · " : "") + (PH[ph] || ph) + '</p><h1 class="pti">' + esc(ttl) + '</h1><p class="pbig">' + esc(big) + "</p>" + qhtml;
     }
 
     function qrHtml() { return '<div class="qrbox"><div id="qr"></div><p class="url">' + esc(sessionUrl(P.code).replace(/^https?:\/\//, "")) + '</p><p class="small muted">albo kod <b>' + esc(P.code) + "</b></p>" +
-      (PILOT ? "" : '<details class="pilotqr"><summary>Pilot na Twój telefon (tylko dla prowadzącej)</summary><div id="qrp"></div><p class="small muted">Zeskanuj telefonem i zaloguj się tym samym kontem Google. Pilot steruje tą samą sesją co panel.</p></details>') + "</div>"; }
+      (PILOT ? "" : '<details class="pilotqr"><summary>Pilot na Twój telefon (tylko dla prowadzącej)</summary><div id="qrp"></div><p class="small muted">Zeskanuj telefonem i zaloguj się tym samym kontem Google. Możesz też otworzyć na telefonie zwykły adres panelu, bo na telefonie panel sam pokazuje pilota. Pilot steruje tą samą sesją co panel.</p><button class="btn ghost" data-topilot="1">Ten ekran jako pilot</button></details>') + "</div>"; }
     function drawQr(size) {
       var el = document.getElementById("qr"); if (!el) return;
       if (window.QRCode) new window.QRCode(el, { text: sessionUrl(P.code), width: size, height: size, colorDark: "#141414", colorLight: "#ffffff" });
@@ -1854,8 +1863,12 @@
       var m = 0; opts.forEach(function (o, i) { if ((r.c[i] || 0) > (r.c[m] || 0)) m = i; });
       return { big: "Najczęstsza odpowiedź " + LET[m] + " · " + pct(r.c[m] || 0, r.n) + " %", short: "najczęściej " + LET[m] + " · " + pct(r.c[m] || 0, r.n) + " %" };
     }
+    /* przed wynikami: prowadząca widzi właściwą odpowiedź (zielona litera ze znaczkiem i dopisek), telefony studentów jej nie widzą */
     function plainRows(q) {
-      return '<ul class="orows">' + tx(q, "options").map(function (o, i) { return '<li class="orow n">' + lbadge(i, "n") + '<span class="ot">' + esc(o) + "</span></li>"; }).join("") + "</ul>";
+      var ok = function (i) { return !!(q.correct && q.correct.length && q.correct.indexOf(i) >= 0); };
+      return '<ul class="orows">' + tx(q, "options").map(function (o, i) {
+        return '<li class="orow n' + (ok(i) ? " hok" : "") + '">' + lbadge(i, ok(i) ? "ok" : "n") + '<span class="ot">' + esc(o) + (ok(i) ? ' <span class="hokt">właściwa</span>' : "") + "</span></li>";
+      }).join("") + "</ul>";
     }
     function qTitle(q) {
       var tl = tx(q, "text").length;
@@ -2138,7 +2151,7 @@
       var N = nPlayers();
       if (PILOT) {
         $app.innerHTML = '<div class="pn pilot">' + demoBadge() + '<div class="top"><div class="brand"><span class="lbl">' + (P.sess.group ? esc(P.sess.group) : "Pilot") + '</span><span class="code">' + esc(P.code) + "</span></div>" +
-          '<span class="pill">' + ICON.people + "<b>" + N + "</b></span>" + '<span class="sp"></span><button id="gbtn">' + ICON.games + "Gry</button></div>" +
+          '<span class="pill">' + ICON.people + "<b>" + N + "</b></span>" + '<span class="sp"></span><button id="gbtn">' + ICON.games + 'Gry</button><button id="tofull">Panel</button></div>' +
           '<main class="main">' + pilotView() + "</main>" + ctrl() + "</div>" +
           (P.gOpen ? '<div class="goverlay" id="gov">' + gamesHtml(false) + "</div>" : "") + (P.confirmNext != null ? confirmHtml() : "");
       } else
@@ -2174,6 +2187,12 @@
       on("cno", function () { var nx = P.confirmNext; P.confirmNext = null; if (P.confirmKind === "q") upd({ cur: nx, phase: "pause", open: null, openQs: {}, openMulti: [], split: null }); else upd({ phase: "pause", open: null, openQs: {}, openMulti: [], split: null }); render(); });
       on("ccancel", function () { P.confirmNext = null; render(); });
       on("gbtn", function () { P.gOpen = !P.gOpen; P.gSel = null; render(); });
+      var switchMode = function (pilot) {
+        try { localStorage.setItem("nz:pilot", pilot ? "1" : "0"); sessionStorage.setItem("nz:hostcode", P.code); } catch (e) {}
+        location.replace(location.pathname + "#panel"); location.reload();
+      };
+      on("tofull", function () { switchMode(false); });
+      document.querySelectorAll("[data-topilot]").forEach(function (x) { x.onclick = function () { switchMode(true); }; });
       on("gclose", function () { P.gOpen = false; P.gSel = null; render(); });
       var gov = document.getElementById("gov"); if (gov) gov.onclick = function (e) { if (e.target === gov) { P.gOpen = false; P.gSel = null; render(); } };
       $app.querySelectorAll("[data-tile]").forEach(function (x) {
@@ -2198,7 +2217,7 @@
         be.updateQuestion(P.code, id, { status: st }).catch(function (e) { console.error(e); alertBox("Nie udało się zapisać zmiany."); });
         if (st === "hidden" && (P.sess.shown || []).some(function (y) { return y.id === id; })) upd({ shown: (P.sess.shown || []).filter(function (y) { return y.id !== id; }) });
       }; });
-      on("ov", function () { P.qr = false; render(); });
+      var ovq = document.getElementById("ov"); if (ovq) ovq.onclick = function (e) { if (e.target.closest && e.target.closest(".pilotqr")) return; P.qr = false; render(); };
       on("toptog", function () { P.showTop = !P.showTop; render(); });
       on("end", function () {
         if (!P.endArm) { P.endArm = true; render(); setTimeout(function () { P.endArm = false; render(); }, 5000); return; }
@@ -2241,6 +2260,7 @@
     var resume = function () {
       var c = null; try { c = sessionStorage.getItem("nz:hostcode"); } catch (e) {}
       if (PILOT) { var pq = new URLSearchParams(location.search).get("p"); if (pq) c = pq.toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+      if (!c && PILOT) { try { c = localStorage.getItem("nz:hostcode:last"); } catch (e) {} }
       if (!c) return setup();
       be.getSession(c).then(function (s) { if (s) start(c); else setup(); }).catch(function () { setup(); });
     };

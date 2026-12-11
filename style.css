@@ -695,3 +695,12 @@ body.haspv .pn{margin-right:var(--pvw)}
 #pv .pvphone iframe{position:absolute;top:0;left:0;transform-origin:0 0;width:390px;height:100%}
 body.pvoff #pv{width:46px}
 body.pvoff #pv .pvnote,body.pvoff #pv #pvwin{display:none}
+
+/* właściwa odpowiedź widoczna tylko w panelu i pilocie, przed wynikami */
+.orow.hok .ot{font-weight:700}
+.hokt{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#E8F1EA;color:var(--green);font-size:.75em;font-weight:800;vertical-align:middle;white-space:nowrap}
+.pn.pilot .pq1{margin-top:18px;padding-top:14px;border-top:1px solid #E3E1D8}
+.pn.pilot .pq1 .pqx{margin:0 0 10px;font-size:17px;line-height:1.4;font-weight:600}
+.pn.pilot .orows{gap:10px}
+.pn.pilot .orow{grid-template-columns:34px minmax(0,1fr)}
+.pn.pilot .orow .ot{font-size:15px}
