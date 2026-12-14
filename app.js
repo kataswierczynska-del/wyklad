@@ -9,7 +9,8 @@
   /* #pilot: uproszczony panel na telefon prowadzącej, działa równolegle z panelem na komputerze */
   /* pilot: link #pilot albo zwykły panel na wąskim ekranie (telefon); wybór „Panel” / „Ten ekran jako pilot” zapamiętuje urządzenie */
   var IS_PANEL = location.hash === "#panel" || location.hash === "#pilot";
-  var PILOT = location.hash === "#pilot" || (IS_PANEL && (function () {
+  /* ?full=1 wymusza pełny panel bez względu na szerokość (wersja próbna, gdzie panel ma wąską kolumnę) */
+  var PILOT = location.hash === "#pilot" || (IS_PANEL && !/[?&]full=1/.test(location.search) && (function () {
     var v = null; try { v = localStorage.getItem("nz:pilot"); } catch (e) {}
     return v === "1" || (v !== "0" && window.innerWidth < 760);
   })());

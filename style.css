@@ -664,9 +664,17 @@ html.preview #ukslot .uk-bar{top:0}
 .pn.pilot .pph{margin:0 0 6px;font-size:13px;font-weight:800;letter-spacing:.1em;color:var(--green)}
 .pn.pilot .pti{margin:0 0 14px;font-size:24px;line-height:1.2}
 .pn.pilot .pbig{margin:0;padding:18px;border-radius:16px;background:var(--ink);color:#fff;font-size:26px;font-weight:800;line-height:1.2}
-.pn.pilot .ctrl{padding:12px 14px 18px}
-.pn.pilot .ctrl .row{flex-direction:column;align-items:stretch}
-.pn.pilot .ctrl .row button{width:100%;min-height:52px;font-size:17px}
+/* pilot: zwarte przyciski, żeby na ekranie zostało miejsce na pytania */
+.pn.pilot .ctrl{padding:8px 12px 12px;gap:8px;max-height:42vh;overflow:auto}
+.pn.pilot .ctrl .row{flex-direction:row;flex-wrap:wrap;align-items:stretch;gap:8px}
+.pn.pilot .ctrl .row button{min-height:44px}
+.pn.pilot .ctrl .row button.prim{flex:1 1 100%;min-height:52px;font-size:17px;padding:10px 14px}
+.pn.pilot .ctrl .row button.sec{flex:1 1 28%;min-width:96px;font-size:14px;padding:6px 8px;line-height:1.2}
+.pn.pilot .ctrl .sync{flex:1 1 100%;font-size:13px;padding:6px 10px;gap:10px}
+.pn.pilot .ctrl .sync b{font-size:15px}
+.pn.pilot .ctrl .splitbar{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding-bottom:2px}
+.pn.pilot .ctrl .splitbar span{font-size:13px;white-space:nowrap}
+.pn.pilot .ctrl .splitbar button{white-space:nowrap;font-size:13px;padding:6px 10px;min-height:0;flex:none}
 .pn.pilot .ctrl .row .sp{display:none}
 .pn.pilot .ctrl .hint{display:none}
 .pn.pilot .ctrl .row>*{max-width:100%}
@@ -707,3 +715,21 @@ body.pvoff #pv .pvnote,body.pvoff #pv #pvwin{display:none}
 
 /* długie słowa w pytaniach z sali nie rozpychają szuflady ani telefonu */
 .qt,.shown p,.qd p,.qitem p{overflow-wrap:anywhere;word-break:break-word}
+
+/* pełny panel na wąskim ekranie (np. wersja próbna obok czatu): mniej miejsca na przyciski, więcej na pytania */
+@media (max-width:900px){
+  .pn:not(.pilot) .ctrl{gap:8px;padding:8px 14px 10px}
+  .pn:not(.pilot) .ctrl .hint{display:none}
+  .pn:not(.pilot) .ctrl button.prim{font-size:17px;min-height:48px;padding:10px 16px}
+  .pn:not(.pilot) .ctrl button.sec{font-size:14px;padding:8px 10px}
+  .pn:not(.pilot) .ctrl .sync{font-size:13px;padding:6px 10px;gap:10px}
+  .pn:not(.pilot) .ctrl .sync b{font-size:15px}
+  .pn:not(.pilot) .ctrl .splitbar{flex-wrap:nowrap;overflow-x:auto;gap:6px}
+  .pn:not(.pilot) .ctrl .splitbar button{white-space:nowrap;font-size:13px;padding:6px 10px;flex:none}
+  .pn:not(.pilot) .ctrl .splitbar span{font-size:13px;white-space:nowrap}
+}
+@media (max-width:720px){
+  .pn:not(.pilot) .axis{display:none}
+  .pn:not(.pilot) .top .tgroup{flex-wrap:nowrap;overflow-x:auto}
+  .pn:not(.pilot) .top{flex-wrap:wrap}
+}
