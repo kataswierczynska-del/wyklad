@@ -154,9 +154,9 @@ window.WYKLADY.prawo_autorskie = {
           { id: "pa4", en: {"text": "A graphic designer typed one short prompt into an image generator and published the first result without any changes. Is he the author of this image?", "options": ["Yes, because the image would not exist without his prompt.", "Usually not, because a prompt alone is an idea, and the tool decided how the image looks.", "Yes, because the generator's terms assign the rights in the output to him."], "explain": "Copyright protects the way an idea is expressed, not the idea itself. The more decisions about the result a human makes, such as further prompts, settings, choosing a version and their own edits, the more likely the result is a work."}, text: "Grafik wpisał do generatora obrazów jedno krótkie polecenie i opublikował pierwszy wynik bez żadnych zmian. Czy jest twórcą tego obrazu?",
             options: ["Tak, bo bez jego polecenia obraz by nie powstał.", "Zwykle nie, bo samo polecenie to pomysł, a o wyglądzie obrazu zdecydowało narzędzie.", "Tak, bo regulamin generatora przenosi na niego prawa do wyniku."], correct: [1],
             explain: "Prawo autorskie chroni sposób wyrażenia, a nie pomysł. Im więcej decyzji o wyniku podejmuje człowiek, czyli kolejne polecenia, ustawienia, wybór wersji i własne poprawki, tym większa szansa, że wynik jest utworem." },
-          { id: "pa1", en: {"text": "An analyst employed by an audit firm under an employment contract prepares a report for a client as part of her job duties. She decides the structure of the report, chooses the data and writes the conclusions herself. Who holds the economic rights in these parts of the report?", "options": ["The analyst, because she wrote the report.", "The client, because it ordered the report and paid for it.", "The employer, because the report was created in the course of her duties under the employment relationship."], "explain": "The author is the human who created the work. When an employee creates a work as part of duties under an employment relationship, the employer acquires the economic rights and the employee remains the author."}, text: "Analityczka zatrudniona na umowie o pracę w firmie audytorskiej przygotowuje dla klienta raport w ramach swoich obowiązków służbowych. Sama ustala strukturę raportu, wybiera dane i pisze wnioski. Kto ma autorskie prawa majątkowe do tych części raportu?",
+          { id: "pa1", en: {"text": "An analyst employed by an audit firm under an employment contract prepared a report for a client as part of her job duties, and the employer accepted it. She decided the structure of the report, chose the data and wrote the conclusions herself. Who holds the economic rights in these parts of the report?", "options": ["The analyst, because she wrote the report.", "The client, because it ordered the report and paid for it.", "The employer, because the report was created in the course of her duties under the employment relationship."], "explain": "The author is the human who created the work. When an employee creates a work as part of duties under an employment relationship, the employer acquires the economic rights on accepting the work, within the purpose of the employment contract, and the employee remains the author."}, text: "Analityczka zatrudniona na umowie o pracę w firmie audytorskiej przygotowała dla klienta raport w ramach swoich obowiązków służbowych, a pracodawca go przyjął. Sama ustaliła strukturę raportu, wybrała dane i napisała wnioski. Kto ma autorskie prawa majątkowe do tych części raportu?",
             options: ["Analityczka, bo to ona napisała raport.", "Klient, bo to on zamówił raport i za niego zapłacił.", "Pracodawca, bo raport powstał w wyniku wykonywania obowiązków ze stosunku pracy."], correct: [2],
-            explain: "Twórcą jest człowiek, który stworzył utwór. Gdy pracownik tworzy utwór w ramach obowiązków ze stosunku pracy, autorskie prawa majątkowe nabywa pracodawca, a pracownik pozostaje twórcą." },
+            explain: "Twórcą jest człowiek, który stworzył utwór. Gdy pracownik tworzy utwór w ramach obowiązków ze stosunku pracy, autorskie prawa majątkowe nabywa pracodawca z chwilą przyjęcia utworu, w granicach celu umowy o pracę, a pracownik pozostaje twórcą." },
           { id: "pa2", en: {"text": "An analyst employed under an employment contract wrote a report for a client as part of her job duties. Her employer acquired the economic rights in the report. Who is the author of the report?", "options": ["The analyst, because the author is the human who created the work.", "The employer, because it acquired the economic rights.", "The client, because the report was written for it."], "explain": "Only a human who created the work can be its author. Economic rights can pass to another person, for example the employer, but authorship does not pass with them."}, text: "Analityczka zatrudniona na umowie o pracę napisała w ramach obowiązków służbowych raport dla klienta. Autorskie prawa majątkowe do raportu nabył jej pracodawca. Kto jest twórcą raportu?",
             options: ["Analityczka, bo twórcą jest człowiek, który stworzył utwór.", "Pracodawca, bo nabył autorskie prawa majątkowe.", "Klient, bo raport powstał dla niego."], correct: [0],
             explain: "Twórcą może być tylko człowiek, który stworzył utwór. Prawa majątkowe mogą przejść na inną osobę, na przykład na pracodawcę, ale autorstwo przy tym nie przechodzi." },
@@ -174,6 +174,48 @@ window.WYKLADY.prawo_autorskie = {
             explain: "Umowa może przenieść tylko te prawa, które istnieją. Jeśli część pracy dla klienta powstała wyłącznie przez AI, warto powiedzieć o tym klientowi i zapisać w umowie, których części dotyczy przeniesienie praw." },
           { id: "pa8", en: {"text": "An analyst pastes a client's confidential files into the free version of a chatbot and does not change the settings. The chatbot's terms allow users' content to be used to train models unless the user opts out. What risk arises?", "options": ["The client loses the copyright in its files.", "The company providing the chatbot becomes a co-author of the report.", "The files may be used to train the model, which risks breaching confidentiality towards the client."], "explain": "The main risk when uploading client documents to a free tool concerns confidentiality, not copyright. Before uploading a file, check whether it is confidential, who holds the rights in it and what the tool will do with it."}, text: "Analityczka wkleja poufne pliki klienta do darmowej wersji chatbota i nie zmienia ustawień. Regulamin chatbota pozwala używać treści użytkowników do trenowania modeli, chyba że użytkownik to wyłączy. Jakie ryzyko powstaje?",
             options: ["Klient traci autorskie prawa do swoich plików.", "Firma, która udostępnia chatbota, staje się współtwórcą raportu.", "Pliki mogą posłużyć do trenowania modelu, co grozi naruszeniem poufności wobec klienta."], correct: [2],
+            explain: "Ryzyko przy wgrywaniu dokumentów klienta do darmowego narzędzia dotyczy przede wszystkim poufności, a nie praw autorskich. Przed wgraniem pliku warto sprawdzić, czy jest poufny, czyje są do niego prawa i co narzędzie zrobi z plikiem." }
+      ]
+    },
+    {
+      id: "pa_razem", en: {"title": "Copyright and AI. All questions", "lead": "Seven questions open at once. Choose one answer in each."}, reveal: true, title: "Prawo autorskie i AI. Wszystkie pytania", mode: "razem", image: "cover.jpg",
+      /* te same osiem pytań co w bloku pa, z nowymi id, otwarte naraz na zakończenie części 7.1 (Prawo), wyniki zbiorcze po całej grze */
+      lead: "Siedem pytań otwartych naraz. W każdym wybierz jedną odpowiedź.",
+      questions: [
+          { id: "pr1", en: {"text":"A graphic designer typed one short prompt into an image generator and published the first result without any changes. Is he the author of this image?","options":["Yes, because the image would not exist without his prompt, and he chose the subject and decided to publish it.","Usually not, because a prompt alone is an idea, and the tool decided how the image looks.","Yes, because the generator's terms assign the rights in the output to him."],"explain":"Copyright protects the way an idea is expressed, not the idea itself. The more decisions about the result a human makes, such as further prompts, settings, choosing a version and their own edits, the more likely the result is a work."},
+            text: "Grafik wpisał do generatora obrazów jedno krótkie polecenie i opublikował pierwszy wynik bez żadnych zmian. Czy jest twórcą tego obrazu?",
+            options: ["Tak, bo bez jego polecenia obraz by nie powstał, a to on wybrał temat i zdecydował o publikacji.","Zwykle nie, bo samo polecenie to pomysł, a o wyglądzie obrazu zdecydowało narzędzie.","Tak, bo regulamin generatora przenosi na niego prawa do wyniku."],
+            correct: [1],
+            explain: "Prawo autorskie chroni sposób wyrażenia, a nie pomysł. Im więcej decyzji o wyniku podejmuje człowiek, czyli kolejne polecenia, ustawienia, wybór wersji i własne poprawki, tym większa szansa, że wynik jest utworem." },
+          { id: "pr2", en: {"text":"An analyst employed by an audit firm under an employment contract prepared a report for a client as part of her job duties, and the employer accepted it. She decided the structure of the report, chose the data and wrote the conclusions herself. Who holds the economic rights in these parts of the report?","options":["The analyst, because she wrote the report.","The client, because it ordered the report from the audit firm and paid for it under the contract.","The employer, because the report was created in the course of her duties under the employment relationship."],"explain":"The author is the human who created the work. When an employee creates a work as part of duties under an employment relationship, the employer acquires the economic rights on accepting the work, within the purpose of the employment contract, and the employee remains the author."},
+            text: "Analityczka zatrudniona na umowie o pracę w firmie audytorskiej przygotowała dla klienta raport w ramach swoich obowiązków służbowych, a pracodawca go przyjął. Sama ustaliła strukturę raportu, wybrała dane i napisała wnioski. Kto ma autorskie prawa majątkowe do tych części raportu?",
+            options: ["Analityczka, bo to ona napisała raport.","Klient, bo to on zamówił raport u firmy audytorskiej i zapłacił za niego zgodnie z umową.","Pracodawca, bo raport powstał w wyniku wykonywania obowiązków ze stosunku pracy."],
+            correct: [2],
+            explain: "Twórcą jest człowiek, który stworzył utwór. Gdy pracownik tworzy utwór w ramach obowiązków ze stosunku pracy, autorskie prawa majątkowe nabywa pracodawca z chwilą przyjęcia utworu, w granicach celu umowy o pracę, a pracownik pozostaje twórcą." },
+          { id: "pr4", en: {"text":"A firm commissioned a graphic designer who is not its employee to design the cover of a report and paid his invoice. The parties signed nothing else. Who holds the economic rights in the cover?","options":["The firm, because it paid the invoice, and paying for a completed order means taking over the rights in the design.","The designer, because a transfer of economic rights requires a contract in writing.","The firm, because the cover was made to its order."],"explain":"An employer acquires economic rights in an employee's works by law. When the work is commissioned from someone who is not an employee, the rights pass only under a transfer contract made in writing."},
+            text: "Firma zleciła grafikowi, który nie jest jej pracownikiem, zaprojektowanie okładki raportu i zapłaciła jego fakturę. Strony nic więcej nie podpisały. Kto ma autorskie prawa majątkowe do okładki?",
+            options: ["Firma, bo zapłaciła fakturę, a zapłata za wykonane zamówienie oznacza przejęcie praw do projektu.","Grafik, bo przeniesienie autorskich praw majątkowych wymaga umowy na piśmie.","Firma, bo okładka powstała na jej zamówienie."],
+            correct: [1],
+            explain: "Pracodawca nabywa prawa majątkowe do utworów pracownika z mocy prawa. Przy zleceniu dla osoby, która nie jest pracownikiem, prawa przechodzą tylko na podstawie umowy o przeniesienie zawartej na piśmie." },
+          { id: "pr5", en: {"text":"In a signed contract, an audit firm transferred to a client the economic rights in a report for printing. The client now wants to publish the report online. Does the contract cover online publication?","options":["Yes, because a transfer of rights covers every way of using the work, including those not listed in the contract.","Yes, because the client paid for the report.","No, because the contract covers only the fields of exploitation listed in it."],"explain":"A contract transferring economic rights covers only the fields of exploitation, that is the ways of using the work, expressly listed in it. If the client wants to publish the work online, this use must be written into the contract."},
+            text: "Firma audytorska w podpisanej umowie przeniosła na klienta autorskie prawa majątkowe do raportu w zakresie druku. Klient chce teraz opublikować raport w internecie. Czy umowa obejmuje publikację w internecie?",
+            options: ["Tak, bo przeniesienie praw obejmuje wszystkie sposoby korzystania z utworu, także te niewymienione w umowie.","Tak, bo klient zapłacił za raport.","Nie, bo umowa obejmuje tylko pola eksploatacji w niej wymienione."],
+            correct: [2],
+            explain: "Umowa o przeniesienie autorskich praw majątkowych obejmuje tylko pola eksploatacji wyraźnie w niej wymienione. Jeśli klient chce publikować utwór w internecie, ten sposób korzystania musi być wpisany do umowy." },
+          { id: "pr6", en: {"text":"An analyst asks a chatbot for three charts and pastes them into the report without any changes. The chatbot's terms say that the company providing it assigns to the user all its rights in the output, if any. What is the status of these charts under copyright law?","options":["They may not be a work at all, because the creative choices in them were made by the tool, not by a human.","They are a work, and the user holds the rights, because the chatbot's terms assigned all rights in the output to the user.","They are a work, and the company providing the chatbot holds the rights."],"explain":"Only a human can be an author. An output in which the tool made the creative choices may not be a work. The words “if any” in the terms mean that the terms guarantee nothing."},
+            text: "Analityczka prosi chatbota o trzy wykresy i wkleja je do raportu bez żadnych zmian. Regulamin chatbota mówi, że firma, która go udostępnia, przenosi na użytkownika wszystkie swoje prawa do wyniku, jeśli jakiekolwiek istnieją. Jaki jest status tych wykresów w prawie autorskim?",
+            options: ["Mogą w ogóle nie być utworem, bo twórcze decyzje w nich podjęło narzędzie, a nie człowiek.","Są utworem, a prawa do niego ma użytkownik, bo regulamin chatbota przeniósł na niego wszystkie prawa do wyniku.","Są utworem, a prawa do niego ma firma, która udostępnia chatbota."],
+            correct: [0],
+            explain: "Twórcą może być tylko człowiek. Wynik, w którym twórcze decyzje podjęło narzędzie, może nie być utworem. Formuła „jeśli jakiekolwiek istnieją” w regulaminie oznacza, że regulamin niczego nie gwarantuje." },
+          { id: "pr7", en: {"text":"In a signed contract, a firm promised a client the transfer of full economic rights in the whole report. Part of the report consists of charts generated by a chatbot and pasted without changes. What risk does the firm face?","options":["The client may hold the firm liable for not performing the contract, because there may be no rights in the AI charts to transfer.","None, because the chatbot's terms transferred the rights in the charts to the firm.","None, because the signed contract itself creates copyright in the whole report."],"explain":"A contract can transfer only rights that exist. If part of the work for a client was produced by AI alone, it is worth telling the client and stating in the contract which parts the transfer of rights covers."},
+            text: "Firma obiecała klientowi w podpisanej umowie przeniesienie pełnych autorskich praw majątkowych do całego raportu. Część raportu to wykresy wygenerowane przez chatbota i wklejone bez zmian. Jakie ryzyko powstaje po stronie firmy?",
+            options: ["Klient może dochodzić odpowiedzialności za niewykonanie umowy, bo do wykresów z AI może nie być żadnych praw do przeniesienia.","Żadne, bo regulamin chatbota przeniósł na firmę prawa do wykresów.","Żadne, bo podpisana umowa sama tworzy prawa autorskie do całego raportu."],
+            correct: [0],
+            explain: "Umowa może przenieść tylko te prawa, które istnieją. Jeśli część pracy dla klienta powstała wyłącznie przez AI, warto powiedzieć o tym klientowi i zapisać w umowie, których części dotyczy przeniesienie praw." },
+          { id: "pr8", en: {"text":"An analyst pastes a client's confidential files into the free version of a chatbot and does not change the settings. The chatbot's terms allow users' content to be used to train models unless the user opts out. What risk arises?","options":["The client loses the copyright in its files, because they were handed over to the tool provider without any reservation.","The company providing the chatbot becomes a co-author of the report.","The files may be used to train the model, which risks breaching confidentiality towards the client."],"explain":"The main risk when uploading client documents to a free tool concerns confidentiality, not copyright. Before uploading a file, check whether it is confidential, who holds the rights in it and what the tool will do with it."},
+            text: "Analityczka wkleja poufne pliki klienta do darmowej wersji chatbota i nie zmienia ustawień. Regulamin chatbota pozwala używać treści użytkowników do trenowania modeli, chyba że użytkownik to wyłączy. Jakie ryzyko powstaje?",
+            options: ["Klient traci autorskie prawa do swoich plików, bo przekazał je dostawcy narzędzia bez żadnych zastrzeżeń.","Firma, która udostępnia chatbota, staje się współtwórcą raportu.","Pliki mogą posłużyć do trenowania modelu, co grozi naruszeniem poufności wobec klienta."],
+            correct: [2],
             explain: "Ryzyko przy wgrywaniu dokumentów klienta do darmowego narzędzia dotyczy przede wszystkim poufności, a nie praw autorskich. Przed wgraniem pliku warto sprawdzić, czy jest poufny, czyje są do niego prawa i co narzędzie zrobi z plikiem." }
       ]
     },
@@ -239,5 +281,136 @@ window.WYKLADY.umowa = {
   en: { title: "A video contract for a café", subtitle: "Law · exercise" },
   image: "cover.jpg",
   profile: [],
-  blocks: [window.WYKLADY.prawo_autorskie.blocks[1]]
+  /* gra z umową z wykładu AUTOR, szukana po rodzaju, a nie po miejscu na liście bloków */
+  blocks: window.WYKLADY.prawo_autorskie.blocks.filter(function (b) { return b.mode === "umowa"; })
 };
+
+/* Prywatność. Pytania i reguły. Siedem kroków w kolejności slajdów prezentacji „Prywatność. Pytania i reguły”.
+   Każdy krok to slajd z pytaniami, po nim w prezentacji jest slajd z regułą. Studenci widzą tylko wyniki grupy (bez reveal).
+   Pytania z jednego slajdu otwierają się naraz (pole razem). */
+window.WYKLADY.prywatnosc = {
+  title: "Prywatność. Pytania i reguły",
+  subtitle: "Prawo · wykład",
+  code: "DANE",
+  en: { title: "Privacy. Questions and rules", subtitle: "Law · lecture" },
+  image: "prywatnosc.jpg",
+  profile: window.WYKLADY.wolnosc_slowa.profile,
+  blocks: [
+    {
+      id: "pr", title: "Prywatność", mode: "po-kolei", image: "prywatnosc.jpg",
+      lead: "Pytania ze slajdu. Przy każdym wybierz jedną odpowiedź.",
+      en: { title: "Privacy", lead: "Questions from the slide. Choose one answer for each." },
+      razem: [["pr_w1", "pr_w2", "pr_w3"], ["pr_r1", "pr_r2", "pr_r3", "pr_r4", "pr_r5"], ["pr_s1", "pr_s2", "pr_s3"], ["pr_d1", "pr_d2", "pr_d3"], ["pr_ai1", "pr_ai2"]],
+      questions: [
+        /* krok 1, slajd „Czy telefon podsłuchuje nas, żeby dobrać reklamy?” */
+        { id: "pr_p1", text: "Czy telefon podsłuchuje nas, żeby dobrać reklamy?",
+          options: ["Tak", "Nie", "Nie wiem"], correct: [1],
+          explain: "Według FTC usługa Active Listening firmy Cox Media Group nie zbierała głosu. Trafne reklamy biorą się z danych o zachowaniu w sieci, zakupach i kontaktach. Kliknięcie regulaminu aplikacji nie jest zgodą na zbieranie nagrań.",
+          en: { text: "Is our phone listening to us to pick the ads?", options: ["Yes", "No", "I don't know"],
+            explain: "According to the FTC, Cox Media Group's Active Listening service did not collect voice data. Well-targeted ads come from data on online behaviour, purchases and contacts. Clicking through an app's terms is not consent to collecting recordings." } },
+
+        /* krok 2, slajd „Wizerunek osoby znanej” */
+        { id: "pr_w1", sub: "Wizerunek osoby znanej", text: "Czy można bez zgody opublikować zdjęcie znanej osoby, kiedy kupuje bułki?",
+          options: ["Tak", "Nie", "Zależy"], correct: [1],
+          explain: "Bez zgody nie. Wyjątek dla osób powszechnie znanych obejmuje tylko zdjęcia związane z pełnieniem funkcji publicznych, a zakupy do nich nie należą.",
+          en: { sub: "The image of a public figure", text: "Can you publish, without consent, a photo of a celebrity buying bread rolls?", options: ["Yes", "No", "It depends"],
+            explain: "Not without consent. The exception for commonly known persons covers only images connected with their public functions, and shopping is not one of them." } },
+        { id: "pr_w2", sub: "Wizerunek osoby znanej", text: "Czy można opublikować zdjęcie ministra z konferencji prasowej?",
+          options: ["Tak", "Nie", "Zależy"], correct: [0],
+          explain: "Konferencja prasowa to pełnienie funkcji publicznej.",
+          en: { sub: "The image of a public figure", text: "Can you publish a photo of a minister at a press conference?", options: ["Yes", "No", "It depends"],
+            explain: "A press conference is the performance of a public function." } },
+        { id: "pr_w3", sub: "Wizerunek osoby znanej", text: "Czy można nagrać policjanta podczas interwencji i wrzucić nagranie do sieci?",
+          options: ["Tak", "Nie", "Zależy"], correct: [2],
+          explain: "Nagrywać wolno. Policjant zwykle nie jest osobą powszechnie znaną, więc publikacja rozpoznawalnej twarzy co do zasady wymaga zgody. Wyjątki to na przykład zamazanie twarzy, policjant jako szczegół zgromadzenia albo nadrzędny interes społeczny.",
+          en: { sub: "The image of a public figure", text: "Can you film a police officer on duty and post the video online?", options: ["Yes", "No", "It depends"],
+            explain: "Filming is allowed. An officer is usually not a commonly known person, so publishing a recognisable face as a rule requires consent. Exceptions include blurring the face, the officer being a mere detail of a public assembly, or an overriding public interest." } },
+
+        /* krok 3, slajd „Prawda czy fałsz” (szybka runda) */
+        { id: "pr_r1", sub: "Prawda czy fałsz", text: "Znajomy może wrzucić moje zdjęcie z imprezy na publiczny profil bez pytania.",
+          options: ["Prawda", "Fałsz"], correct: [1],
+          explain: "Przepis o wizerunku nie rozróżnia, kto rozpowszechnia. Publiczny profil udostępnia zdjęcie nieograniczonemu kręgowi osób.",
+          en: { sub: "True or false", text: "A friend may post my party photo on a public profile without asking.", options: ["True", "False"],
+            explain: "The rule on a person's image applies to anyone who disseminates it, including friends. A public profile makes the photo available to an unlimited circle of people." } },
+        { id: "pr_r2", sub: "Prawda czy fałsz", text: "Wysłanie zdjęcia do zamkniętej grupy nigdy nie jest rozpowszechnianiem.",
+          options: ["Prawda", "Fałsz"], correct: [1],
+          explain: "Ustawa nie podaje progu liczbowego. Kilku znajomych to co innego niż grupa setek osób, nad którą wysyłający nie ma kontroli.",
+          en: { sub: "True or false", text: "Sending a photo to a closed group is never dissemination.", options: ["True", "False"],
+            explain: "The statute sets no numerical threshold. A few friends are different from a group of hundreds of people over whom the sender has no control." } },
+        { id: "pr_r3", sub: "Prawda czy fałsz", text: "Gdy rodzice nie mogą się porozumieć w istotnej sprawie dziecka, na przykład co do publikacji jego zdjęć w sieci, rozstrzyga sąd opiekuńczy.",
+          options: ["Prawda", "Fałsz"], correct: [0],
+          explain: "O istotnych sprawach dziecka rodzice decydują wspólnie, a gdy się nie porozumieją, rozstrzyga sąd opiekuńczy.",
+          en: { sub: "True or false", text: "If parents cannot agree on an important matter concerning their child, such as posting the child's photos online, the guardianship court decides.", options: ["True", "False"],
+            explain: "Parents decide important matters concerning a child jointly, and if they cannot agree, the guardianship court decides." } },
+        { id: "pr_r4", sub: "Prawda czy fałsz", text: "Osoba, która dostała umówioną zapłatę za pozowanie i niczego wyraźnie nie zastrzegła, nie musi osobno zgadzać się na publikację.",
+          options: ["Prawda", "Fałsz"], correct: [0],
+          explain: "Zgoda nie jest potrzebna, jeśli osoba otrzymała umówioną zapłatę za pozowanie, chyba że wyraźnie zastrzegła inaczej.",
+          en: { sub: "True or false", text: "A person who received the agreed payment for posing and made no express reservation does not need to consent to publication separately.", options: ["True", "False"],
+            explain: "No consent is needed if the person received the agreed payment for posing, unless they expressly reserved otherwise." } },
+        { id: "pr_r5", sub: "Prawda czy fałsz", text: "Zdjęcie zrobione przez znajomego należy do niego, więc może z nim zrobić, co chce.",
+          options: ["Prawda", "Fałsz"], correct: [1],
+          explain: "Fotograf może mieć prawo autorskie do zdjęcia, jeśli jest ono utworem, a osoba na zdjęciu ma prawo do wizerunku. Oba prawa mogą istnieć w tym samym zdjęciu.",
+          en: { sub: "True or false", text: "A photo taken by a friend belongs to them, so they can do whatever they want with it.", options: ["True", "False"],
+            explain: "The photographer may hold copyright in the photo if it is a work, and the person in it has a right to their image. Both rights can exist in the same photo." } },
+
+        /* krok 4, slajd „Plecak, torba i telefon” */
+        { id: "pr_s1", sub: "Plecak, torba i telefon", text: "Czy policja może przejrzeć mój plecak na ulicy?",
+          options: ["Tak", "Nie", "Zależy"], correct: [2],
+          explain: "Może, jeśli ma uzasadnione podejrzenie popełnienia czynu zabronionego albo szuka na przykład broni. Na żądanie sporządza protokół, a na przeglądanie bagażu przysługuje zażalenie do sądu rejonowego w terminie 7 dni.",
+          en: { sub: "Backpack, bag and phone", text: "Can the police inspect my backpack in the street?", options: ["Yes", "No", "It depends"],
+            explain: "Yes, if there is a reasonable suspicion of a prohibited act or they are looking, for example, for a weapon. A record is drawn up on request, and the inspection can be challenged by a complaint to the district court within 7 days." } },
+        { id: "pr_s2", sub: "Plecak, torba i telefon", text: "Czy ochroniarz w galerii może zajrzeć do mojej torby?",
+          options: ["Tak", "Nie", "Zależy"], correct: [1],
+          explain: "Ustawa nie daje mu prawa do przeglądania bagażu. Może poprosić, a pokazanie torby jest dobrowolne.",
+          en: { sub: "Backpack, bag and phone", text: "Can a security guard in a shopping centre look into my bag?", options: ["Yes", "No", "It depends"],
+            explain: "The statute gives no power to check bags. A guard may ask, and showing the bag is voluntary." } },
+        { id: "pr_s3", sub: "Plecak, torba i telefon", text: "Czy po zatrzymaniu muszę podać policji kod do telefonu?",
+          options: ["Tak", "Nie", "Zależy"], correct: [1],
+          explain: "Zatrzymany, tak jak podejrzany, nie musi podawać kodu. Sam telefon można jednak zatrzymać jako dowód.",
+          en: { sub: "Backpack, bag and phone", text: "After an arrest, do I have to give the police my phone passcode?", options: ["Yes", "No", "It depends"],
+            explain: "A detained person, like a suspect, does not have to give it. The phone itself may still be seized as evidence." } },
+
+        /* krok 5, slajd „Czat, dowód w banku, post w modelu” */
+        { id: "pr_d1", sub: "Czat, dowód w banku, post w modelu", text: "Czy to, co piszę do ChatGPT, jest tajemnicą jak rozmowa z psychologiem?",
+          options: ["Tak", "Nie", "Zależy"], correct: [1],
+          explain: "Tajemnica zawodowa wiąże lekarza, psychologa i adwokata, a nie czatbota. Rozmowa może trafić do treningu modelu albo zostać ujawniona w sporze sądowym.",
+          en: { sub: "Chatbots, ID scans and AI training", text: "Is what I write to ChatGPT confidential, like a conversation with a psychologist?", options: ["Yes", "No", "It depends"],
+            explain: "Professional secrecy binds a doctor, a psychologist and a lawyer, not a chatbot. A chat may end up in model training or be disclosed in a lawsuit." } },
+        { id: "pr_d2", sub: "Czat, dowód w banku, post w modelu", text: "Czy bank może zeskanować mój dowód osobisty?",
+          options: ["Tak", "Nie", "Zależy"], correct: [2],
+          explain: "Bank może skopiować dowód, gdy pozwala na to ustawa, przede wszystkim przepisy o przeciwdziałaniu praniu pieniędzy. Według UODO kopia musi być niezbędna, a sama zgoda klienta jej nie uzasadnia.",
+          en: { sub: "Chatbots, ID scans and AI training", text: "Can a bank scan my ID card?", options: ["Yes", "No", "It depends"],
+            explain: "A bank may copy an ID card where a statute allows it, mainly the anti-money laundering rules. According to the Polish data protection authority, a copy must be necessary, and the customer's consent alone does not justify it." } },
+        { id: "pr_d3", sub: "Czat, dowód w banku, post w modelu", text: "Czy Meta może trenować AI na moich publicznych postach?",
+          options: ["Tak", "Nie", "Zależy"], correct: [2],
+          explain: "Meta trenuje AI na publicznych postach dorosłych użytkowników i powołuje się na prawnie uzasadniony interes. Ta podstawa jest w UE sporna. Kto złoży sprzeciw, tego postów Meta nie używa.",
+          en: { sub: "Chatbots, ID scans and AI training", text: "Can Meta train AI on my public posts?", options: ["Yes", "No", "It depends"],
+            explain: "Meta trains AI on public posts of adult users and relies on legitimate interests. This legal basis is disputed in the EU. Posts of users who objected are not used." } },
+
+        /* krok 6, slajd „Media społecznościowe od 15 lat”, pytanie o zdanie bez właściwej odpowiedzi */
+        { id: "pr_z1", sub: "Media społecznościowe od 15 lat", text: "Czy zakaz kont do 15 lat chroni prywatność dzieci?",
+          options: ["Tak", "Nie", "Nie mam zdania"], correct: [],
+          explain: "Pytanie o zdanie. Zakaz może ograniczyć zbieranie danych o dzieciach przez platformy, ale każda weryfikacja wieku oznacza przetwarzanie danych o wieku, także osób dorosłych.",
+          en: { sub: "Social media from age 15", text: "Does a ban on accounts under 15 protect children's privacy?", options: ["Yes", "No", "No opinion"],
+            explain: "A question of opinion. A ban may limit the collection of children's data by platforms, but every age check means processing data about age, including that of adults." } },
+
+        /* krok 7, slajd „Wizerunek przerobiony przez AI” */
+        { id: "pr_ai1", sub: "Wizerunek przerobiony przez AI", text: "Czy rozesłanie „rozebranego” przez AI zdjęcia koleżanki jest przestępstwem?",
+          options: ["Tak", "Nie", "Zależy"], correct: [2],
+          explain: "Karalność samego obrazu z AI przedstawiającego osobę dorosłą jest dziś sporna, dlatego poselski projekt w Sejmie ją dopisuje, a dyrektywa UE wymaga karania takich czynów od czerwca 2027 r. Już dziś mogą wchodzić w grę przepisy o znieważeniu i o podszywaniu się pod inną osobę. Treści pornograficzne z wytworzonym wizerunkiem małoletniego są przestępstwem już dziś, a roszczenia cywilne przysługują w każdym przypadku.",
+          en: { sub: "An image altered by AI", text: "Is sharing an AI-\"undressed\" photo of a classmate a crime?", options: ["Yes", "No", "It depends"],
+            explain: "Today it is disputed whether an AI image of an adult as such is punishable, which is why a bill pending in the Sejm adds it, and an EU directive requires such acts to be criminalised by June 2027. The rules on insult and on impersonating another person may already apply. Pornographic content with a generated image of a minor is already a crime, and civil claims are available in every case." } },
+        { id: "pr_ai2", sub: "Wizerunek przerobiony przez AI", text: "Czy odpowiada platforma, na której takie obrazy krążą?",
+          options: ["Tak", "Nie", "Zależy"], correct: [2],
+          explain: "Platforma odpowiada, jeśli wie o nielegalnej treści i jej szybko nie usuwa. Bardzo duże platformy muszą też oceniać ryzyko. Komisja Europejska prowadzi od stycznia 2026 r. postępowanie wobec X w sprawie Groka.",
+          en: { sub: "An image altered by AI", text: "Is the platform where such images circulate liable?", options: ["Yes", "No", "It depends"],
+            explain: "A platform is liable if it knows about illegal content and does not remove it promptly. Very large platforms must also assess risks. Since January 2026 the European Commission has been conducting formal proceedings against X over Grok." } }
+      ]
+    }
+  ]
+};
+window.WYKLADY.prywatnosc_en = Object.assign({}, window.WYKLADY.prywatnosc, {
+  title: "Privacy. Questions and rules (EN)",
+  code: "DATA",
+  lang: "en"
+});

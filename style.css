@@ -704,3 +704,6 @@ body.pvoff #pv .pvnote,body.pvoff #pv #pvwin{display:none}
 .pn.pilot .orows{gap:10px}
 .pn.pilot .orow{grid-template-columns:34px minmax(0,1fr)}
 .pn.pilot .orow .ot{font-size:15px}
+
+/* długie słowa w pytaniach z sali nie rozpychają szuflady ani telefonu */
+.qt,.shown p,.qd p,.qitem p{overflow-wrap:anywhere;word-break:break-word}

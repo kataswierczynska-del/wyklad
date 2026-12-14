@@ -49,7 +49,7 @@
   /* „pytanie 5” albo „pytania 2 do 4” według numeracji w całej grze */
   function partLabel(it) {
     var all = it.block.questions, qs = qsOf(it), a = all.indexOf(qs[0]) + 1, z = all.indexOf(qs[qs.length - 1]) + 1;
-    return qs.length > 1 ? "pytania " + a + " do " + z : "pytanie " + a;
+    return qs.length > 2 ? "pytania " + a + " do " + z : qs.length === 2 ? "pytania " + a + " i " + z : "pytanie " + a;
   }
   function allQuestions(lec) { var o = []; lec.blocks.forEach(function (b) { b.questions.forEach(function (q) { o.push(q); }); }); return o; }
 
@@ -107,7 +107,11 @@
       getArchive: function (id) { return Promise.resolve(store.get("nz:arch:" + id)); },
       snapshot: function (code) { return Promise.resolve({ players: JSON.parse(JSON.stringify(store.get("nz:p:" + code) || {})), answers: JSON.parse(JSON.stringify(store.get("nz:a:" + code) || {})) }); },
       saveParked: function (id, data) { store.set("nz:park:" + id, data); return Promise.resolve(); },
+      setActive: function (code) { put("nz:active", { code: code, at: Date.now() }); return Promise.resolve(); },
+      getActive: function () { return Promise.resolve(store.get("nz:active")); },
+      watchActive: function (cb) { return sub("nz:active", function (v) { cb(v || null); }); },
       getParked: function (id) { return Promise.resolve(store.get("nz:park:" + id)); },
+      deleteParked: function (id) { try { localStorage.removeItem("nz:park:" + id); } catch (e) {} return Promise.resolve(); },
       listParked: function (code) { var o = [], pre = "nz:park:" + code + "_"; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(pre) === 0) o.push(k.slice(8)); } return Promise.resolve(o); },
       restoreSnap: function (code, snap) { put("nz:p:" + code, snap.players || {}); put("nz:a:" + code, snap.answers || {}); return Promise.resolve(); },
       listArchives: function (code) {
@@ -213,7 +217,12 @@
             })).then(function () { return o; });
           },
           saveParked: function (id, data) { return F.setDoc(F.doc(db, "parked", id), data); },
+          /* sesja prowadzona na komputerze; pilot na telefonie idzie za nią */
+          setActive: function (code) { return F.setDoc(F.doc(db, "control", "active"), { code: code, at: F.serverTimestamp() }); },
+          getActive: function () { return F.getDoc(F.doc(db, "control", "active")).then(function (d) { return d.exists() ? d.data() : null; }); },
+          watchActive: function (cb) { return F.onSnapshot(F.doc(db, "control", "active"), function (d) { cb(d.exists() ? d.data() : null); }, function (e) { console.error(e); }); },
           getParked: function (id) { return F.getDoc(F.doc(db, "parked", id)).then(function (d) { return d.exists() ? d.data() : null; }); },
+          deleteParked: function (id) { return F.deleteDoc(F.doc(db, "parked", id)); },
           listParked: function (code) {
             var q = F.query(F.collection(db, "parked"), F.where(F.documentId(), ">=", code + "_"), F.where(F.documentId(), "<", code + "_\uf8ff"));
             return F.getDocs(q).then(function (qs) { var o = []; qs.forEach(function (d) { o.push(d.id); }); return o; });
@@ -293,13 +302,14 @@
     return '<span class="lb ' + kind + (big ? " big" : "") + '" aria-hidden="true">' + LET[i] + (kind === "ok" || kind === "okme" ? '<span class="lbc">' + CHK + "</span>" : "") + "</span>";
   }
   function same(a, b) { return !!(a && b && a.length === b.length && a.every(function (i) { return b.indexOf(i) >= 0; })); }
-  function optRows(q, counts, n, mine, reveal) {
+  /* host = panel prowadzącej: właściwa odpowiedź zaznaczona zawsze, także w trakcie głosowania i w grach bez reveal */
+  function optRows(q, counts, n, mine, reveal, host) {
     var opts = tx(q, "options");
     return '<ul class="orows">' + opts.map(function (o, i) {
       var c = counts && counts[i] ? counts[i] : 0, p = n ? Math.round(100 * c / n) : 0;
-      var ok = reveal && isCorrect(q, i), me = mine && mine.indexOf(i) >= 0;
+      var ok = host ? !!(q.correct && q.correct.indexOf(i) >= 0) : reveal && isCorrect(q, i), me = mine && mine.indexOf(i) >= 0;
       var kind = ok && me ? "okme" : ok ? "ok" : me ? "me" : "n";
-      return '<li class="orow ' + kind + '">' + lbadge(i, kind) + '<span class="ot">' + esc(o) +
+      return '<li class="orow ' + kind + (host && ok ? " hok" : "") + '">' + lbadge(i, kind) + '<span class="ot">' + esc(o) + (host && ok ? ' <span class="hokt">właściwa</span>' : "") +
         (me ? '<span class="sr"> ' + t("keyMe") + "</span>" : "") + (ok ? '<span class="sr"> ' + t("keyOk") + "</span>" : "") + "</span>" +
         '<span class="op">' + p + ' %<small> · ' + c + '</small></span><span class="ob"><i style="width:' + p + '%"></i></span></li>';
     }).join("") + "</ul>";
@@ -378,7 +388,7 @@
       liveCount: "{0} z {1} osób odpowiedziało", nAnswers: "Odpowiedzi {0}", myProgress: "Twoje odpowiedzi {0} z {1}", yourResult: "TWÓJ WYNIK",
       sameShare: "Tak samo jak Ty odpowiedziało {0} % grupy.", groupHow: "JAK ODPOWIEDZIAŁA GRUPA · {0}", showSplit: "Pokaż podział na grupy", hideSplit: "Ukryj podział na grupy",
       askShort: "Zapytaj", pickFirst: "Wybierz odpowiedź", stSaved: "Zapisane", matchedSol: "zgodne z rozwiązaniem", yourAnsCount: "Twoje odpowiedzi",
-      tapForAll: "Dotknij pytania, żeby zobaczyć odpowiedzi całej grupy.", sameShort: "{0} % tak samo", qWord1: "pytanie", qWord2: "pytania", qWord5: "pytań", aWord1: "odpowiedź", aWord2: "odpowiedzi", aWord5: "odpowiedzi",
+      tapForAll: "Pod każdym pytaniem są odpowiedzi całej grupy. Dotknij pytania, żeby je zwinąć.", sameShort: "{0} % tak samo", qWord1: "pytanie", qWord2: "pytania", qWord5: "pytań", aWord1: "odpowiedź", aWord2: "odpowiedzi", aWord5: "odpowiedzi",
       waitOthers: "Czekamy na pozostałe osoby.",
       yourAnsL: "Twoja odpowiedź", correctAnsL: "Poprawna odpowiedź", sameAns: "Twoja odpowiedź to poprawna odpowiedź.", keyOk: "poprawna odpowiedź", keyMe: "Twój wybór", keyOther: "pozostałe", keyBoth: "Różowe tło to Twój wybór, a znak ✓ to poprawna odpowiedź.", keyOkOnly: "Znak ✓ to poprawna odpowiedź.", keyMeOnly: "Różowe tło to Twój wybór.",
       matchHow: "Kliknij wydarzenie, a potem państwo u góry ekranu. Para dostaje kolor państwa. Pary możesz zmieniać, dopóki nie klikniesz Gotowe.", matchPick: "Bez pary", matchNow: "Wybierz państwo u góry", matchFor: "Wydarzenie {0}. Wybierz państwo.",
@@ -451,7 +461,7 @@
       liveCount: "{0} of {1} people have answered", nAnswers: "{0} answers", myProgress: "Your answers {0} of {1}", yourResult: "YOUR RESULT",
       sameShare: "{0} % of the group answered the same as you.", groupHow: "HOW THE GROUP ANSWERED · {0}", showSplit: "Show the group split", hideSplit: "Hide the group split",
       askShort: "Ask", pickFirst: "Choose an answer", stSaved: "Saved", matchedSol: "match the solution", yourAnsCount: "your answers",
-      tapForAll: "Tap a question to see how the whole group answered.", sameShort: "{0} % the same", qWord1: "question", qWord2: "questions", qWord5: "questions", aWord1: "answer", aWord2: "answers", aWord5: "answers",
+      tapForAll: "Each question shows how the whole group answered. Tap a question to collapse it.", sameShort: "{0} % the same", qWord1: "question", qWord2: "questions", qWord5: "questions", aWord1: "answer", aWord2: "answers", aWord5: "answers",
       waitOthers: "We are waiting for the others.",
       yourAnsL: "Your answer", correctAnsL: "Correct answer", sameAns: "Your answer is the correct answer.", keyOk: "correct answer", keyMe: "your choice", keyOther: "other answers", keyBoth: "The pink background is your choice, and ✓ marks the correct answer.", keyOkOnly: "✓ marks the correct answer.", keyMeOnly: "The pink background is your choice.",
       matchHow: "Tap an event, then a country at the top of the screen. The pair takes the colour of the country. You can change the pairs until you tap Done.", matchPick: "No pair yet", matchNow: "Choose a country at the top", matchFor: "Event {0}. Choose a country.",
@@ -619,7 +629,7 @@
       "<p><b>Purpose and legal basis.</b> Exercises during the lecture and showing aggregated results, based on your consent (Article 6(1)(a) GDPR). Withdrawing consent does not affect the lawfulness of earlier processing.</p>" +
       "<p><b>Voluntary participation.</b> You may choose not to use the app and you may skip any question. Taking part and your answers do not affect your credit or grade.</p>" +
       "<p><b>Recipients.</b> Google (Firebase; database in Warsaw, sign-in handled in the USA) and GitHub (website hosting, logs visitors' IP addresses). Transfers to the USA take place under the mechanisms used by these providers, including the EU–US Data Privacy Framework.</p>" +
-      "<p><b>How long.</b> Answers to statistical questions, answers in games and questions from the room are deleted when the session ends. Only aggregated results without personal data remain, and after the lecture you can see them in “My profile”, under “My exercises”. A copy of your answers and questions stays only on your phone, and you can delete it there. Nickname, avatar or photo and return code are kept until the end of the semester. You can delete your profile yourself in “My profile”.</p>" +
+      "<p><b>How long.</b> Answers to statistical questions, answers in games and questions from the room are deleted when the session ends. The exception is a game that the lecturer interrupts and finishes with the same group at a later lecture. In that case answers in games and participants' nicknames are kept until the game is finished, at the latest until the end of the semester, and answers to statistical questions are deleted at once. Only aggregated results without personal data remain, and after the lecture you can see them in “My profile”, under “My exercises”. A copy of your answers and questions stays only on your phone, and you can delete it there. Nickname, avatar or photo and return code are kept until the end of the semester. You can delete your profile yourself in “My profile”.</p>" +
       "<p><b>Your rights.</b> Access, rectification, erasure, restriction of processing, data portability and withdrawal of consent. Write to the data protection contact or to the lecturer and give your nickname. You can also lodge a complaint with the President of the Personal Data Protection Office (UODO) in Poland.</p>";
     return '<h2>Twoje dane w aplikacji</h2>' +
       "<p><b>Administrator.</b> " + esc(ADMIN.nazwa || "Uniwersytet Ekonomiczny w Poznaniu") + (ADMIN.adres ? ", " + esc(ADMIN.adres) : "") + ".</p>" +
@@ -629,7 +639,7 @@
       "<p><b>Cel i podstawa.</b> Ćwiczenia na wykładzie i pokazywanie wyników zbiorczych, na podstawie Twojej zgody (art. 6 ust. 1 lit. a RODO). Wycofanie zgody nie wpływa na zgodność z prawem wcześniejszego przetwarzania.</p>" +
       "<p><b>Dobrowolność.</b> Możesz nie korzystać z aplikacji i pominąć każde pytanie. Udział ani odpowiedzi nie wpływają na zaliczenie ani ocenę.</p>" +
       "<p><b>Odbiorcy.</b> Google (Firebase, baza danych w Warszawie, logowanie obsługiwane w USA) oraz GitHub (hosting strony, zapisuje adresy IP odwiedzających). Przekazanie do USA odbywa się na zasadach przewidzianych przez tych dostawców, w tym EU–US Data Privacy Framework.</p>" +
-      "<p><b>Jak długo.</b> Odpowiedzi na pytania statystyczne, odpowiedzi w grach i pytania z sali usuwamy po zakończeniu sesji. Zostają tylko wyniki zbiorcze bez danych osób, które po zakończeniu wykładu widać w „Mój profil”, w „Moje ćwiczenia”. Kopia Twoich odpowiedzi i pytań zostaje tylko na Twoim telefonie i możesz ją tam usunąć. Nick, awatar lub zdjęcie i kod powrotu przechowujemy do końca semestru. Profil możesz usunąć sam w „Mój profil”.</p>" +
+      "<p><b>Jak długo.</b> Odpowiedzi na pytania statystyczne, odpowiedzi w grach i pytania z sali usuwamy po zakończeniu sesji. Wyjątek dotyczy gry przerwanej, którą prowadząca dokończy z tą samą grupą na kolejnym wykładzie. Wtedy odpowiedzi w grach i nicki uczestników czekają do dokończenia gry, najdłużej do końca semestru, a odpowiedzi na pytania statystyczne usuwamy od razu. Zostają tylko wyniki zbiorcze bez danych osób, które po zakończeniu wykładu widać w „Mój profil”, w „Moje ćwiczenia”. Kopia Twoich odpowiedzi i pytań zostaje tylko na Twoim telefonie i możesz ją tam usunąć. Nick, awatar lub zdjęcie i kod powrotu przechowujemy do końca semestru. Profil możesz usunąć sam w „Mój profil”.</p>" +
       "<p><b>Twoje prawa.</b> Dostęp do danych, sprostowanie, usunięcie, ograniczenie przetwarzania, przeniesienie danych i wycofanie zgody. Napisz na adres w sprawach ochrony danych albo do prowadzącej i podaj swój nick. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych.</p>";
   }
   function openDataInfo() {
@@ -958,7 +968,7 @@
       qs = qs || b.questions; var res = S.sess.res || {};
       if (!qs.some(function (q) { return res[q.id]; })) return gmini("results") + '<p class="muted">' + t("resSoon") + "</p>";
       S.qcOpen = S.qcOpen || {};
-      return sumCard(qs, S.my) + '<p class="small muted">' + t("tapForAll") + "</p>" + qs.map(function (q, i) { return qCard(q, i, res[q.id], S.my[q.id], S.qcOpen[q.id]); }).join("");
+      return sumCard(qs, S.my) + '<p class="small muted">' + t("tapForAll") + "</p>" + qs.map(function (q, i) { return qCard(q, i, res[q.id], S.my[q.id], S.qcOpen[q.id] !== false); }).join("");
     }
 
     function live() {
@@ -1106,9 +1116,9 @@
           d.innerHTML = '<div class="sheet long" role="dialog" aria-modal="true" aria-labelledby="hs-t"><button class="linkbtn" id="hsback">' + t("histBack") + '</button><p class="hdate">' + esc(tx(L, "title")) + " · " + esc(fmtDate(e.at)) + '</p><h2 id="hs-t">' + esc(tx(b, "title")) + "</h2>" +
             sumCard(b.questions, e.my || {}) + (pub && a.summary && a.summary.n ? '<div class="note">' + t("histSum", String(a.summary.avg).replace(".", UL === "en" ? "." : ","), a.summary.of, a.summary.max) + "</div>" : "") +
             (pub ? '<p class="small muted">' + t("tapForAll") + "</p>" : '<div class="note yel">' + t(a ? "histHidden" : "histWait") + "</div>") +
-            b.questions.map(function (q, i) { return qCard(q, i, res[q.id], (e.my || {})[q.id], openQ[q.id]); }).join("") + "</div>";
+            b.questions.map(function (q, i) { return qCard(q, i, res[q.id], (e.my || {})[q.id], openQ[q.id] !== false); }).join("") + "</div>";
           d.querySelector("#hsback").onclick = list;
-          d.querySelectorAll("[data-qc]").forEach(function (x) { x.onclick = function () { var id = x.getAttribute("data-qc"); openQ[id] = !openQ[id]; draw(a); }; });
+          d.querySelectorAll("[data-qc]").forEach(function (x) { x.onclick = function () { var id = x.getAttribute("data-qc"); openQ[id] = openQ[id] === false; draw(a); }; });
         };
         if (arch[k] !== undefined) return draw(arch[k]);
         d.innerHTML = '<div class="sheet long"><p class="muted">' + t("histLoading") + "</p></div>";
@@ -1264,9 +1274,10 @@
       S.my[q.id] = choice; S.msg = "";
       /* podgląd w panelu: odpowiedź zostaje tylko w podglądzie, nie trafia do bazy */
       if (PREVIEW) { S.st[q.id] = "ok"; render(); return Promise.resolve(); }
-      S.st[q.id] = "sending"; store.set(myKey(), S.my); render();
+      /* na telefonie zapisujemy odpowiedź dopiero po potwierdzeniu z bazy */
+      S.st[q.id] = "sending"; render();
       return be.answer(code, { qid: q.id, blk: it.block.id, choice: choice }).then(function () {
-        S.st[q.id] = "ok"; histRec(); render(); say(t("saidSaved"));
+        S.st[q.id] = "ok"; store.set(myKey(), S.my); histRec(); render(); say(t("saidSaved"));
       }, function (e) {
         console.error(e);
         if (prev) S.my[q.id] = prev; else delete S.my[q.id];
@@ -1312,7 +1323,7 @@
       var mb = document.getElementById("mebtn"); if (mb && !PREVIEW) mb.onclick = profileSheet;
       var ho = document.getElementById("histopen"); if (ho && !PREVIEW) ho.onclick = function () { openHist(ho.getAttribute("data-h")); };
       var sb = document.getElementById("splitbtn"); if (sb) sb.onclick = function () { S.showSplit = !S.showSplit; render(); if (S.showSplit) setTimeout(function () { var e = $app.querySelector(".splitsec"); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); };
-      $app.querySelectorAll("[data-qc]").forEach(function (x) { x.onclick = function () { var k = x.getAttribute("data-qc"); S.qcOpen = S.qcOpen || {}; S.qcOpen[k] = !S.qcOpen[k]; render(); }; });
+      $app.querySelectorAll("[data-qc]").forEach(function (x) { x.onclick = function () { var k = x.getAttribute("data-qc"); S.qcOpen = S.qcOpen || {}; S.qcOpen[k] = S.qcOpen[k] === false; render(); }; });
       $app.querySelectorAll("[data-mev]").forEach(function (x) { x.onclick = function () { S.mSel = x.getAttribute("data-mev"); render(); }; });
       $app.querySelectorAll("[data-mc]").forEach(function (x) { x.onclick = function () { matchPick(+x.getAttribute("data-mc")); }; });
       $app.querySelectorAll(".opt[data-q]").forEach(function (b) {
@@ -1379,7 +1390,7 @@
      PANEL PROWADZĄCEJ
      ========================================================== */
   function Panel(be) {
-    var P = { code: null, sess: null, lec: null, items: [], players: {}, answers: [], live: false, showNicks: false, qr: false, unA: null, unS: null, unP: null, unQ: null, aKey: null, qs: [], qOpen: false, qHidden: false, gOpen: false, gSel: null };
+    var P = { code: null, sess: null, lec: null, items: [], players: {}, answers: [], live: true, showNicks: false, qr: false, unA: null, unS: null, unP: null, unQ: null, aKey: null, qs: [], qOpen: false, qHidden: false, gOpen: false, gSel: null };
 
     function login() {
       $app.innerHTML = '<div class="setup">' + demoBadge() + '<p class="eyebrow">Panel prowadzącej</p><h1>Zaloguj się kontem Google</h1>' +
@@ -1473,7 +1484,15 @@
     }
     function start(code) {
       ukLoadKey();
-      P.code = code; preview(PILOT ? null : code); try { sessionStorage.setItem("nz:hostcode", code); localStorage.setItem("nz:hostcode:last", code); } catch (e) {}
+      P.code = code; preview(PILOT ? null : code); try { sessionStorage.setItem("nz:hostcode", code); } catch (e) {}
+      if (!PILOT) { if (be.setActive) be.setActive(code).catch(function (e) { console.error(e); }); }
+      else if (be.watchActive && !P.unActive) {
+        var firstA = true;
+        P.unActive = be.watchActive(function (a) {
+          if (firstA) { firstA = false; return; }
+          if (a && a.code && a.code !== P.code) { try { sessionStorage.setItem("nz:hostcode", a.code); } catch (e) {} location.replace(location.pathname + "#panel"); location.reload(); }
+        });
+      }
       [P.unS, P.unP, P.unA, P.unK].forEach(function (u) { if (u) u(); });
       P.acks = {}; if (be.watchAcks) P.unK = be.watchAcks(code, function (a) { P.acks = a || {}; render(); });
       P.unS = be.watchSession(code, function (s) {
@@ -1669,7 +1688,7 @@
       if (rv && q.multi) okPct = null;
       var full = (tx(q, "sub") ? tx(q, "sub") + " · " : "") + tx(q, "text");
       var leg = opts.map(function (o, i) {
-        var c = r.c[i] || 0, p = n ? Math.round(100 * c / n) : 0, ok = rv && q.correct.indexOf(i) >= 0;
+        var c = r.c[i] || 0, p = n ? Math.round(100 * c / n) : 0, ok = !!(q.correct && q.correct.indexOf(i) >= 0); /* widok prowadzącej: właściwa także w grach bez reveal */
         return '<li class="' + (ok ? "ok" : "") + '"><i class="sw" style="background:' + PIE[i % PIE.length] + '"></i><b class="pl">' + LET[i] + (ok ? '<span class="pk" aria-label="poprawna">' + CHK + "</span>" : "") + '</b><span class="pt" title="' + esc(o) + '">' + esc(o) + '</span><span class="pp">' + p + " %<small> · " + c + "</small></span></li>";
       }).join("");
       return '<article class="piec"><p class="pey">Pytanie ' + k + (okPct !== null ? ' · <span class="okp">' + okPct + " % poprawnych</span>" : "") + '</p><h3 class="pqt" title="' + esc(full) + '">' + esc(full) + "</h3>" +
@@ -1696,6 +1715,12 @@
       return tiles + '<div class="pies">' + ukc + qs.map(function (q, i) { return pieCard(q, res[q.id], i + 1); }).join("") + "</div>";
     }
     /* ---------- odkładanie grupy: wyniki do archives, pełny stan (uczestnicy i odpowiedzi) do parked, widoczne tylko dla prowadzącej ---------- */
+    /* do odłożenia grupy wystarczy nick, profil i awatar; odpowiedzi na pytania statystyczne i zdjęcia nie są zapisywane */
+    function slimPlayers(pl) {
+      var o = {};
+      Object.keys(pl).forEach(function (k) { var x = pl[k] || {}; o[k] = { nick: x.nick || "", pid: x.pid || null, av: x.av || null, at: x.at || null, prof: {} }; if (!o[k].av) delete o[k].av; });
+      return o;
+    }
     function parkSession(code, s, snap) {
       if (!s) return Promise.resolve();
       return (snap ? Promise.resolve(snap) : be.snapshot(code)).then(function (sn) {
@@ -1703,7 +1728,7 @@
         var sm = s.summary || scoreSummary(Object.keys(sn.answers || {}).map(function (k) { return sn.answers[k]; }), s.res || {}, window.WYKLADY[s.lecture], sn.players || {});
         var jobs = [archiveSession(code, s, sm, np || s.nPlayers || 0)];
         if (np || na) {
-          var data = { code: code, run: s.run || "", group: s.group || "", lecture: s.lecture, lang: s.lang || "pl", res: s.res || {}, shown: s.shown || [], cur: s.cur == null ? -1 : s.cur, from: s.from || "", pub: !!s.pub, players: sn.players || {}, answers: sn.answers || {}, savedAt: Date.now() };
+          var data = { code: code, run: s.run || "", group: s.group || "", lecture: s.lecture, lang: s.lang || "pl", res: s.res || {}, shown: s.shown || [], cur: s.cur == null ? -1 : s.cur, from: s.from || "", pub: !!s.pub, players: slimPlayers(sn.players || {}), answers: sn.answers || {}, savedAt: Date.now() };
           try { if (JSON.stringify(data).length > 900000) { data.answers = {}; data.big = true; } } catch (e) {}
           jobs.push(be.saveParked(code + "_" + (s.run || "x"), data));
         }
@@ -1730,7 +1755,8 @@
         var src = pk || a, run = pk && !pk.big ? pk.run : Date.now().toString(36), cur = pk && pk.cur != null ? pk.cur : -1;
         return be.createSession(code, { lecture: src.lecture, lang: src.lang || "pl", group: src.group || "", run: run, from: pk && !pk.big ? (pk.from || "") : a.id,
           res: src.res || {}, shown: pk ? pk.shown || [] : [], cur: cur, pub: !!(a.pub || (pk && pk.pub)), phase: cur >= 0 ? "pause" : "lobby", open: null, openQs: {}, openMulti: [], openSeq: Date.now() })
-          .then(function () { return pk && !pk.big ? be.restoreSnap(code, pk) : null; });
+          .then(function () { return pk && !pk.big ? be.restoreSnap(code, pk) : null; })
+          .then(function () { if (pk && be.deleteParked) return be.deleteParked(a.id).catch(function (e) { console.error(e); }); });
       }).then(function () { P.aKey = null; if (done) done(); start(code); });
     }
 
@@ -1907,7 +1933,7 @@
             var r = ph === "results" && res2[q.id] ? res2[q.id] : countAnswers(q, P.answers, P.players), open = i === P.expQ;
             var line = show ? qSum(q, r).short : "odpowiedzi " + r.n;
             return '<div class="pq' + (open ? " open" : "") + '"><button class="pqh" data-pq="' + i + '" aria-expanded="' + open + '"><span class="qcn">' + (it.part ? b.questions.indexOf(q) + 1 : i + 1) + '</span><span class="pqt">' + esc(tx(q, "sub") ? tx(q, "sub") : tx(q, "text")) + '</span><span class="pqs">' + esc(line) + "</span></button>" +
-              (open ? '<div class="pqb"><p class="pqx">' + esc(tx(q, "text")) + "</p>" + (show ? optRows(q, r.c, r.n, null, ph === "results") + panelSplit(q, r) : plainRows(q)) +
+              (open ? '<div class="pqb"><p class="pqx">' + esc(tx(q, "text")) + "</p>" + (show ? optRows(q, r.c, r.n, null, ph === "results", true) + panelSplit(q, r) : plainRows(q)) +
                 (ph === "results" && tx(q, "explain") ? '<p class="solu">' + "<b>Rozwiązanie.</b> " + esc(tx(q, "explain")) + "</p>" : "") + "</div>" : "") + "</div>";
           }).join("") + "</div>";
       }
@@ -1915,7 +1941,7 @@
       var c1 = card(r2.n) || pcard("WYNIKI", qSum(q, r2).big, r2.n + " odpowiedzi");
       var img = tx(q, "image") ? '<img class="big-img side" src="' + esc(tx(q, "image")) + '" alt="">' : "";
       return axis(ph) + '<p class="eyebrow">' + esc(tx(b, "title")) + (b.questions.length > 1 ? " · pytanie " + (b.questions.indexOf(q) + 1) + " z " + b.questions.length : "") + "</p>" + c1 +
-        '<div class="pqgrid' + (img ? " img" : "") + '"><div>' + qTitle(q) + (show ? optRows(q, r2.c, r2.n, null, ph === "results") : plainRows(q)) +
+        '<div class="pqgrid' + (img ? " img" : "") + '"><div>' + qTitle(q) + (show ? optRows(q, r2.c, r2.n, null, ph === "results", true) : plainRows(q)) +
         (ph === "results" && tx(q, "explain") ? '<p class="solu"><b>Rozwiązanie.</b> ' + esc(tx(q, "explain")) + "</p>" : "") + (show ? panelSplit(q, r2) : "") + "</div>" + img + "</div>";
     }
 
@@ -1947,8 +1973,7 @@
           ['<button data-split="" class="' + (!s.split ? "on" : "") + '">Bez podziału</button>'].concat(splitDims().map(function (d) {
             return '<button data-split="' + esc(d.id) + '" class="' + (s.split === d.id ? "on" : "") + '">' + esc(tx(d, "label") || tx(d, "text")) + "</button>";
           })).join("") + "</div>" : "") +
-        (it.type === "umowa" ? '<label><input type="checkbox" id="ukrank"' + (P.ukRank ? " checked" : "") + "> ranking dziesiątki na telefonach</label>" : "") +
-        '<label><input type="checkbox" id="live"' + (P.live ? " checked" : "") + "> wyniki na bieżąco</label></div></div>";
+        (it.type === "umowa" ? '<label><input type="checkbox" id="ukrank"' + (P.ukRank ? " checked" : "") + "> ranking dziesiątki na telefonach</label>" : "") + "</div></div>";
     }
 
     function stepHint(it, ph) {
@@ -1961,7 +1986,7 @@
       }
       if (it.part) {
         var pl = partLabel(it), lastQ = qsOf(it)[qsOf(it).length - 1] === qs[qs.length - 1], nxp = P.items[P.items.indexOf(it) + 1];
-        var kindP = "Pytania " + pl.replace("pytania ", "") + " z " + qs.length + " są w prezentacji na kolejnych slajdach, więc otwierają się naraz, a wyniki pokazujesz raz, po nich wszystkich.";
+        var kindP = "Pytania " + pl.replace("pytania ", "") + " z " + qs.length + " otwierają się naraz, bo w prezentacji są na jednym slajdzie albo na slajdach jeden po drugim. Wyniki pokazujesz raz, po nich wszystkich.";
         var stepP = ph === "ready" || ph === "pause" ? "Gdy dojdziesz do pierwszego z tych slajdów, kliknij Otwórz głosowanie." : ph === "open" ? "Gdy większość odpowie na wszystkie, kliknij Zamknij i pokaż wyniki." : ph === "closed" ? "Teraz kliknij Pokaż wyniki."
           : ph === "results" ? (lastQ ? "To koniec tej gry. Kliknij Dalej albo Pauza." : "Po omówieniu wyników kliknij Dalej. Panel zapyta, czy od razu otworzyć " + (nxp ? partLabel(nxp) : "kolejne pytanie") + ", czy dać pauzę i wrócić do slajdów.") : "";
         return kindP + " " + stepP;
@@ -2230,7 +2255,6 @@
       });
       $app.querySelectorAll("[data-split]").forEach(function (x) { x.onclick = function () { var v = x.getAttribute("data-split"); upd({ split: v || null }); }; });
       on("back", function () { preview(null); try { sessionStorage.removeItem("nz:hostcode"); } catch (e) {} [P.unS, P.unP, P.unA, P.unQ, P.unK].forEach(function (u) { if (u) u(); }); P.aKey = null; P.sess = null; setup(); });
-      var lv = document.getElementById("live"); if (lv) lv.onchange = function () { P.live = lv.checked; render(); };
       var ur = document.getElementById("ukrank"); if (ur) ur.onchange = function () {
         P.ukRank = ur.checked;
         var it = P.items[P.sess.cur];
@@ -2259,10 +2283,16 @@
     var u = be.hostUser();
     var resume = function () {
       var c = null; try { c = sessionStorage.getItem("nz:hostcode"); } catch (e) {}
-      if (PILOT) { var pq = new URLSearchParams(location.search).get("p"); if (pq) c = pq.toUpperCase().replace(/[^A-Z0-9]/g, ""); }
-      if (!c && PILOT) { try { c = localStorage.getItem("nz:hostcode:last"); } catch (e) {} }
-      if (!c) return setup();
-      be.getSession(c).then(function (s) { if (s) start(c); else setup(); }).catch(function () { setup(); });
+      var go = function (c) {
+        if (!c) return setup();
+        be.getSession(c).then(function (s) { if (s) start(c); else setup(); }).catch(function () { setup(); });
+      };
+      if (PILOT) {
+        var pq = new URLSearchParams(location.search).get("p");
+        if (pq) return go(pq.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+        if (be.getActive) return be.getActive().then(function (a) { go(a && a.code ? a.code : c); }).catch(function () { go(c); });
+      }
+      go(c);
     };
     if (be.demo) resume(); else if (u) { if (!window.HOST_EMAIL || u.email === window.HOST_EMAIL) resume(); else checkHost(u); } else login();
   }
