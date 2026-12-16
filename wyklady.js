@@ -306,7 +306,7 @@ window.WYKLADY.prywatnosc = {
             explain: "According to the FTC, Cox Media Group's Active Listening service did not collect voice data. Well-targeted ads come from data on online behaviour, purchases and contacts. Clicking through an app's terms is not consent to collecting recordings." } },
 
         /* krok 2, slajd „Wizerunek osoby znanej” */
-        { id: "pr_w1", slajd: 8, sub: "Wizerunek osoby znanej", text: "Czy można bez zgody opublikować zdjęcie znanej osoby, kiedy kupuje bułki?",
+        { id: "pr_w1", slajd: 9, sub: "Wizerunek osoby znanej", text: "Czy można bez zgody opublikować zdjęcie znanej osoby, kiedy kupuje bułki?",
           options: ["Tak", "Nie", "Zależy"], correct: [1],
           explain: "Bez zgody nie. Wyjątek dla osób powszechnie znanych obejmuje tylko zdjęcia związane z pełnieniem funkcji publicznych, a zakupy do nich nie należą.",
           en: { sub: "The image of a public figure", text: "Can you publish, without consent, a photo of a celebrity buying bread rolls?", options: ["Yes", "No", "It depends"],
@@ -323,7 +323,7 @@ window.WYKLADY.prywatnosc = {
             explain: "Filming is allowed. An officer is usually not a commonly known person, so publishing a recognisable face as a rule requires consent. Exceptions include blurring the face, the officer being a mere detail of a public assembly, or an overriding public interest." } },
 
         /* krok 3, slajd „Prawda czy fałsz” (szybka runda) */
-        { id: "pr_r1", slajd: 13, sub: "Prawda czy fałsz", text: "Znajomy może wrzucić moje zdjęcie z imprezy na publiczny profil bez pytania.",
+        { id: "pr_r1", slajd: 18, sub: "Prawda czy fałsz", text: "Znajomy może wrzucić moje zdjęcie z imprezy na publiczny profil bez pytania.",
           options: ["Prawda", "Fałsz"], correct: [1],
           explain: "Przepis o wizerunku nie rozróżnia, kto rozpowszechnia. Publiczny profil udostępnia zdjęcie nieograniczonemu kręgowi osób.",
           en: { sub: "True or false", text: "A friend may post my party photo on a public profile without asking.", options: ["True", "False"],
@@ -350,7 +350,7 @@ window.WYKLADY.prywatnosc = {
             explain: "The photographer may hold copyright in the photo if it is a work, and the person in it has a right to their image. Both rights can exist in the same photo." } },
 
         /* krok 4, slajd „Plecak, torba i telefon” */
-        { id: "pr_s1", slajd: 16, sub: "Plecak, torba i telefon", text: "Czy policja może przejrzeć mój plecak na ulicy?",
+        { id: "pr_s1", slajd: 21, sub: "Plecak, torba i telefon", text: "Czy policja może przejrzeć mój plecak na ulicy?",
           options: ["Tak", "Nie", "Zależy"], correct: [2],
           explain: "Może w ramach kontroli osobistej, która obejmuje bagaż podręczny. Potrzebuje uzasadnionego podejrzenia popełnienia czynu zabronionego albo uzasadnionego przypuszczenia, że osoba ma przy sobie na przykład broń lub inne niebezpieczne albo zakazane przedmioty. Protokół sporządza na żądanie, a na kontrolę przysługuje zażalenie do sądu rejonowego w terminie 7 dni.",
           en: { sub: "Backpack, bag and phone", text: "Can the police inspect my backpack in the street?", options: ["Yes", "No", "It depends"],
@@ -367,7 +367,7 @@ window.WYKLADY.prywatnosc = {
             explain: "A detained person, like a suspect, does not have to give it. The phone itself may still be seized as evidence." } },
 
         /* krok 5, slajd „Czat, dowód w banku, post w modelu” */
-        { id: "pr_d1", slajd: 21, sub: "Czat, dowód w banku, post w modelu", text: "Czy to, co piszę do ChatGPT, jest tajemnicą jak rozmowa z psychologiem?",
+        { id: "pr_d1", slajd: 28, sub: "Czat, dowód w banku, post w modelu", text: "Czy to, co piszę do ChatGPT, jest tajemnicą jak rozmowa z psychologiem?",
           options: ["Tak", "Nie", "Zależy"], correct: [1],
           explain: "Tajemnica zawodowa wiąże lekarza, psychologa i adwokata, a nie czatbota. Rozmowa może trafić do treningu modelu albo zostać ujawniona w sporze sądowym.",
           en: { sub: "Chatbots, ID scans and AI training", text: "Is what I write to ChatGPT confidential, like a conversation with a psychologist?", options: ["Yes", "No", "It depends"],
@@ -384,14 +384,14 @@ window.WYKLADY.prywatnosc = {
             explain: "Meta trains AI on public posts of adult users and relies on legitimate interests. This legal basis is disputed in the EU. According to Meta, posts of users who objected are not used for further training. An objection does not cover other people's posts about you." } },
 
         /* krok 6, slajd „Media społecznościowe od 15 lat”, pytanie o zdanie bez właściwej odpowiedzi */
-        { id: "pr_z1", slajd: 33, sub: "Media społecznościowe od 15 lat", text: "Czy zakaz kont do 15 lat chroni prywatność dzieci?",
+        { id: "pr_z1", slajd: 50, sub: "Media społecznościowe od 15 lat", text: "Czy zakaz kont do 15 lat chroni prywatność dzieci?",
           options: ["Tak", "Nie", "Nie mam zdania"], correct: [],
           explain: "Pytanie o zdanie. Zakaz może ograniczyć zbieranie danych o dzieciach przez platformy, ale każda weryfikacja wieku oznacza przetwarzanie danych o wieku, także osób dorosłych.",
           en: { sub: "Social media from age 15", text: "Does a ban on accounts under 15 protect children's privacy?", options: ["Yes", "No", "No opinion"],
             explain: "A question of opinion. A ban may limit the collection of children's data by platforms, but every age check means processing data about age, including that of adults." } },
 
         /* krok 7, slajd „Wizerunek przerobiony przez AI” */
-        { id: "pr_ai1", slajd: 36, sub: "Wizerunek przerobiony przez AI", text: "Czy rozesłanie „rozebranego” przez AI zdjęcia koleżanki jest przestępstwem?",
+        { id: "pr_ai1", slajd: 53, sub: "Wizerunek przerobiony przez AI", text: "Czy rozesłanie „rozebranego” przez AI zdjęcia koleżanki jest przestępstwem?",
           options: ["Tak", "Nie", "Zależy"], correct: [2],
           explain: "Karalność samego obrazu z AI przedstawiającego osobę dorosłą jest dziś sporna, dlatego poselski projekt w Sejmie ją dopisuje, a dyrektywa UE wymaga karania takich czynów od czerwca 2027 r. Już dziś mogą wchodzić w grę przepisy o znieważeniu i o podszywaniu się pod inną osobę. Rozpowszechnianie treści pornograficznych z wytworzonym albo przetworzonym wizerunkiem małoletniego uczestniczącego w czynności seksualnej jest przestępstwem już dziś, a roszczenia cywilne przysługują w każdym przypadku.",
           en: { sub: "An image altered by AI", text: "Is sharing an AI-\"undressed\" photo of a classmate a crime?", options: ["Yes", "No", "It depends"],
