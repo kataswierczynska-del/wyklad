@@ -18,13 +18,9 @@ window.WYKLADY = {
        Opcja „Wolę nie odpowiadać” dopisuje się sama. label to nazwa podziału na przycisku w panelu,
        groups to nazwy grup w wynikach (w tej samej kolejności co options). */
     profile: [
-      { id: "serial", en: {"label": "Favourite series", "text": "Which of these series do you like most?", "options": ["Stranger Things", "Squid Game", "1670", "Other", "I don't watch series"], "groups": ["Stranger Things fans", "Squid Game fans", "1670 fans", "Other series", "Don't watch series"]}, label: "Ulubiony serial", text: "Który z tych seriali lubisz najbardziej?",
-        options: ["Stranger Things", "Squid Game", "1670", "Inny", "Nie oglądam"],
-        groups: ["Fani Stranger Things", "Fani Squid Game", "Fani 1670", "Inny serial", "Nie oglądają seriali"] },
-      { id: "llm", en: {"label": "AI chats", "text": "How often do you use AI chats such as ChatGPT, Claude or Gemini?", "options": ["Every day", "A few times a week", "Less often", "Never"], "groups": ["Every day", "A few times a week", "Less often", "Never"]}, label: "Czaty AI", text: "Jak często używasz czatów AI, takich jak ChatGPT, Claude czy Gemini?",
-        options: ["Codziennie", "Kilka razy w tygodniu", "Rzadziej", "Nie używam"],
-        groups: ["Codziennie", "Kilka razy w tygodniu", "Rzadziej", "Nie używają"] },
-      { id: "plec", en: {"label": "Gender", "text": "Gender", "options": ["Woman", "Man", "Other"], "groups": ["Women", "Men", "Other answer"]}, label: "Płeć", text: "Płeć", options: ["Kobieta", "Mężczyzna", "Inna"], groups: ["Kobiety", "Mężczyźni", "Inna odpowiedź"] }
+      /* plOnly: tylko w wykładach polskich; w angielskich (lang "en") grupy są za małe na podział według płci */
+      { id: "plec", plOnly: true, en: {"label": "Gender", "text": "Gender", "options": ["Woman", "Man", "Other"], "groups": ["Women", "Men", "Other answer"]}, label: "Płeć", text: "Płeć", options: ["Kobieta", "Mężczyzna", "Inna"], groups: ["Kobiety", "Mężczyźni", "Inna odpowiedź"] },
+      { id: "zwierze", en: {"label": "Dogs or cats", "text": "Dogs or cats?", "options": ["I prefer dogs", "I prefer cats", "I don't know"], "groups": ["Dog people", "Cat people", "Undecided"]}, label: "Psy czy koty", text: "Psy czy koty?", options: ["Wolę psy", "Wolę koty", "Nie wiem"], groups: ["Wolą psy", "Wolą koty", "Nie wiedzą"] }
     ],
     blocks: [
       {
@@ -303,23 +299,23 @@ window.WYKLADY.prywatnosc = {
       razem: [["pr_w1", "pr_w2", "pr_w3"], ["pr_r1", "pr_r2", "pr_r3", "pr_r4", "pr_r5"], ["pr_s1", "pr_s2", "pr_s3"], ["pr_d1", "pr_d2", "pr_d3"], ["pr_ai1", "pr_ai2"]],
       questions: [
         /* krok 1, slajd „Czy telefon podsłuchuje nas, żeby dobrać reklamy?” */
-        { id: "pr_p1", text: "Czy telefon podsłuchuje nas, żeby dobrać reklamy?",
+        { id: "pr_p1", slajd: 2, text: "Czy telefon podsłuchuje nas, żeby dobrać reklamy?",
           options: ["Tak", "Nie", "Nie wiem"], correct: [1],
           explain: "Według FTC usługa Active Listening firmy Cox Media Group nie zbierała głosu. Trafne reklamy biorą się z danych o zachowaniu w sieci, zakupach i kontaktach. Kliknięcie regulaminu aplikacji nie jest zgodą na zbieranie nagrań.",
           en: { text: "Is our phone listening to us to pick the ads?", options: ["Yes", "No", "I don't know"],
             explain: "According to the FTC, Cox Media Group's Active Listening service did not collect voice data. Well-targeted ads come from data on online behaviour, purchases and contacts. Clicking through an app's terms is not consent to collecting recordings." } },
 
         /* krok 2, slajd „Wizerunek osoby znanej” */
-        { id: "pr_w1", sub: "Wizerunek osoby znanej", text: "Czy można bez zgody opublikować zdjęcie znanej osoby, kiedy kupuje bułki?",
+        { id: "pr_w1", slajd: 8, sub: "Wizerunek osoby znanej", text: "Czy można bez zgody opublikować zdjęcie znanej osoby, kiedy kupuje bułki?",
           options: ["Tak", "Nie", "Zależy"], correct: [1],
           explain: "Bez zgody nie. Wyjątek dla osób powszechnie znanych obejmuje tylko zdjęcia związane z pełnieniem funkcji publicznych, a zakupy do nich nie należą.",
           en: { sub: "The image of a public figure", text: "Can you publish, without consent, a photo of a celebrity buying bread rolls?", options: ["Yes", "No", "It depends"],
             explain: "Not without consent. The exception for commonly known persons covers only images connected with their public functions, and shopping is not one of them." } },
         { id: "pr_w2", sub: "Wizerunek osoby znanej", text: "Czy można opublikować zdjęcie ministra z konferencji prasowej?",
           options: ["Tak", "Nie", "Zależy"], correct: [0],
-          explain: "Konferencja prasowa to pełnienie funkcji publicznej.",
+          explain: "Zdjęcie z konferencji prasowej jest wykonane w związku z pełnieniem funkcji publicznej, a minister jest osobą powszechnie znaną.",
           en: { sub: "The image of a public figure", text: "Can you publish a photo of a minister at a press conference?", options: ["Yes", "No", "It depends"],
-            explain: "A press conference is the performance of a public function." } },
+            explain: "A photo from a press conference is taken in connection with a public function, and a minister is a commonly known person." } },
         { id: "pr_w3", sub: "Wizerunek osoby znanej", text: "Czy można nagrać policjanta podczas interwencji i wrzucić nagranie do sieci?",
           options: ["Tak", "Nie", "Zależy"], correct: [2],
           explain: "Nagrywać wolno. Policjant zwykle nie jest osobą powszechnie znaną, więc publikacja rozpoznawalnej twarzy co do zasady wymaga zgody. Wyjątki to na przykład zamazanie twarzy, policjant jako szczegół zgromadzenia albo nadrzędny interes społeczny.",
@@ -327,7 +323,7 @@ window.WYKLADY.prywatnosc = {
             explain: "Filming is allowed. An officer is usually not a commonly known person, so publishing a recognisable face as a rule requires consent. Exceptions include blurring the face, the officer being a mere detail of a public assembly, or an overriding public interest." } },
 
         /* krok 3, slajd „Prawda czy fałsz” (szybka runda) */
-        { id: "pr_r1", sub: "Prawda czy fałsz", text: "Znajomy może wrzucić moje zdjęcie z imprezy na publiczny profil bez pytania.",
+        { id: "pr_r1", slajd: 13, sub: "Prawda czy fałsz", text: "Znajomy może wrzucić moje zdjęcie z imprezy na publiczny profil bez pytania.",
           options: ["Prawda", "Fałsz"], correct: [1],
           explain: "Przepis o wizerunku nie rozróżnia, kto rozpowszechnia. Publiczny profil udostępnia zdjęcie nieograniczonemu kręgowi osób.",
           en: { sub: "True or false", text: "A friend may post my party photo on a public profile without asking.", options: ["True", "False"],
@@ -354,11 +350,11 @@ window.WYKLADY.prywatnosc = {
             explain: "The photographer may hold copyright in the photo if it is a work, and the person in it has a right to their image. Both rights can exist in the same photo." } },
 
         /* krok 4, slajd „Plecak, torba i telefon” */
-        { id: "pr_s1", sub: "Plecak, torba i telefon", text: "Czy policja może przejrzeć mój plecak na ulicy?",
+        { id: "pr_s1", slajd: 16, sub: "Plecak, torba i telefon", text: "Czy policja może przejrzeć mój plecak na ulicy?",
           options: ["Tak", "Nie", "Zależy"], correct: [2],
-          explain: "Może, jeśli ma uzasadnione podejrzenie popełnienia czynu zabronionego albo szuka na przykład broni. Na żądanie sporządza protokół, a na przeglądanie bagażu przysługuje zażalenie do sądu rejonowego w terminie 7 dni.",
+          explain: "Może w ramach kontroli osobistej, która obejmuje bagaż podręczny. Potrzebuje uzasadnionego podejrzenia popełnienia czynu zabronionego albo uzasadnionego przypuszczenia, że osoba ma przy sobie na przykład broń lub inne niebezpieczne albo zakazane przedmioty. Protokół sporządza na żądanie, a na kontrolę przysługuje zażalenie do sądu rejonowego w terminie 7 dni.",
           en: { sub: "Backpack, bag and phone", text: "Can the police inspect my backpack in the street?", options: ["Yes", "No", "It depends"],
-            explain: "Yes, if there is a reasonable suspicion of a prohibited act or they are looking, for example, for a weapon. A record is drawn up on request, and the inspection can be challenged by a complaint to the district court within 7 days." } },
+            explain: "Yes, as part of a personal check, which covers hand luggage. The police need a reasonable suspicion of a prohibited act or a reasonable belief that the person is carrying, for example, a weapon or other dangerous or prohibited items. A record is drawn up on request, and the check can be challenged by a complaint to the district court within 7 days." } },
         { id: "pr_s2", sub: "Plecak, torba i telefon", text: "Czy ochroniarz w galerii może zajrzeć do mojej torby?",
           options: ["Tak", "Nie", "Zależy"], correct: [1],
           explain: "Ustawa nie daje mu prawa do przeglądania bagażu. Może poprosić, a pokazanie torby jest dobrowolne.",
@@ -371,40 +367,40 @@ window.WYKLADY.prywatnosc = {
             explain: "A detained person, like a suspect, does not have to give it. The phone itself may still be seized as evidence." } },
 
         /* krok 5, slajd „Czat, dowód w banku, post w modelu” */
-        { id: "pr_d1", sub: "Czat, dowód w banku, post w modelu", text: "Czy to, co piszę do ChatGPT, jest tajemnicą jak rozmowa z psychologiem?",
+        { id: "pr_d1", slajd: 21, sub: "Czat, dowód w banku, post w modelu", text: "Czy to, co piszę do ChatGPT, jest tajemnicą jak rozmowa z psychologiem?",
           options: ["Tak", "Nie", "Zależy"], correct: [1],
           explain: "Tajemnica zawodowa wiąże lekarza, psychologa i adwokata, a nie czatbota. Rozmowa może trafić do treningu modelu albo zostać ujawniona w sporze sądowym.",
           en: { sub: "Chatbots, ID scans and AI training", text: "Is what I write to ChatGPT confidential, like a conversation with a psychologist?", options: ["Yes", "No", "It depends"],
             explain: "Professional secrecy binds a doctor, a psychologist and a lawyer, not a chatbot. A chat may end up in model training or be disclosed in a lawsuit." } },
         { id: "pr_d2", sub: "Czat, dowód w banku, post w modelu", text: "Czy bank może zeskanować mój dowód osobisty?",
           options: ["Tak", "Nie", "Zależy"], correct: [2],
-          explain: "Bank może skopiować dowód, gdy pozwala na to ustawa, przede wszystkim przepisy o przeciwdziałaniu praniu pieniędzy. Według UODO kopia musi być niezbędna, a sama zgoda klienta jej nie uzasadnia.",
+          explain: "Bank może skopiować dowód, gdy pozwala na to ustawa, przede wszystkim przepisy o przeciwdziałaniu praniu pieniędzy. Według UODO kopia musi być niezbędna.",
           en: { sub: "Chatbots, ID scans and AI training", text: "Can a bank scan my ID card?", options: ["Yes", "No", "It depends"],
-            explain: "A bank may copy an ID card where a statute allows it, mainly the anti-money laundering rules. According to the Polish data protection authority, a copy must be necessary, and the customer's consent alone does not justify it." } },
+            explain: "A bank may copy an ID card where a statute allows it, mainly the anti-money laundering rules. According to the Polish data protection authority, a copy must be necessary." } },
         { id: "pr_d3", sub: "Czat, dowód w banku, post w modelu", text: "Czy Meta może trenować AI na moich publicznych postach?",
           options: ["Tak", "Nie", "Zależy"], correct: [2],
-          explain: "Meta trenuje AI na publicznych postach dorosłych użytkowników i powołuje się na prawnie uzasadniony interes. Ta podstawa jest w UE sporna. Kto złoży sprzeciw, tego postów Meta nie używa.",
+          explain: "Meta trenuje AI na publicznych postach dorosłych użytkowników i powołuje się na prawnie uzasadniony interes. Ta podstawa jest w UE sporna. Według Meta posty osób, które złożyły sprzeciw, nie trafiają do dalszego trenowania. Sprzeciw nie obejmuje cudzych postów o Tobie.",
           en: { sub: "Chatbots, ID scans and AI training", text: "Can Meta train AI on my public posts?", options: ["Yes", "No", "It depends"],
-            explain: "Meta trains AI on public posts of adult users and relies on legitimate interests. This legal basis is disputed in the EU. Posts of users who objected are not used." } },
+            explain: "Meta trains AI on public posts of adult users and relies on legitimate interests. This legal basis is disputed in the EU. According to Meta, posts of users who objected are not used for further training. An objection does not cover other people's posts about you." } },
 
         /* krok 6, slajd „Media społecznościowe od 15 lat”, pytanie o zdanie bez właściwej odpowiedzi */
-        { id: "pr_z1", sub: "Media społecznościowe od 15 lat", text: "Czy zakaz kont do 15 lat chroni prywatność dzieci?",
+        { id: "pr_z1", slajd: 33, sub: "Media społecznościowe od 15 lat", text: "Czy zakaz kont do 15 lat chroni prywatność dzieci?",
           options: ["Tak", "Nie", "Nie mam zdania"], correct: [],
           explain: "Pytanie o zdanie. Zakaz może ograniczyć zbieranie danych o dzieciach przez platformy, ale każda weryfikacja wieku oznacza przetwarzanie danych o wieku, także osób dorosłych.",
           en: { sub: "Social media from age 15", text: "Does a ban on accounts under 15 protect children's privacy?", options: ["Yes", "No", "No opinion"],
             explain: "A question of opinion. A ban may limit the collection of children's data by platforms, but every age check means processing data about age, including that of adults." } },
 
         /* krok 7, slajd „Wizerunek przerobiony przez AI” */
-        { id: "pr_ai1", sub: "Wizerunek przerobiony przez AI", text: "Czy rozesłanie „rozebranego” przez AI zdjęcia koleżanki jest przestępstwem?",
+        { id: "pr_ai1", slajd: 36, sub: "Wizerunek przerobiony przez AI", text: "Czy rozesłanie „rozebranego” przez AI zdjęcia koleżanki jest przestępstwem?",
           options: ["Tak", "Nie", "Zależy"], correct: [2],
-          explain: "Karalność samego obrazu z AI przedstawiającego osobę dorosłą jest dziś sporna, dlatego poselski projekt w Sejmie ją dopisuje, a dyrektywa UE wymaga karania takich czynów od czerwca 2027 r. Już dziś mogą wchodzić w grę przepisy o znieważeniu i o podszywaniu się pod inną osobę. Treści pornograficzne z wytworzonym wizerunkiem małoletniego są przestępstwem już dziś, a roszczenia cywilne przysługują w każdym przypadku.",
+          explain: "Karalność samego obrazu z AI przedstawiającego osobę dorosłą jest dziś sporna, dlatego poselski projekt w Sejmie ją dopisuje, a dyrektywa UE wymaga karania takich czynów od czerwca 2027 r. Już dziś mogą wchodzić w grę przepisy o znieważeniu i o podszywaniu się pod inną osobę. Rozpowszechnianie treści pornograficznych z wytworzonym albo przetworzonym wizerunkiem małoletniego uczestniczącego w czynności seksualnej jest przestępstwem już dziś, a roszczenia cywilne przysługują w każdym przypadku.",
           en: { sub: "An image altered by AI", text: "Is sharing an AI-\"undressed\" photo of a classmate a crime?", options: ["Yes", "No", "It depends"],
-            explain: "Today it is disputed whether an AI image of an adult as such is punishable, which is why a bill pending in the Sejm adds it, and an EU directive requires such acts to be criminalised by June 2027. The rules on insult and on impersonating another person may already apply. Pornographic content with a generated image of a minor is already a crime, and civil claims are available in every case." } },
+            explain: "Today it is disputed whether an AI image of an adult as such is punishable, which is why a bill pending in the Sejm adds it, and an EU directive requires such acts to be criminalised by June 2027. The rules on insult and on impersonating another person may already apply. Distributing pornographic content with a generated or altered image of a minor taking part in a sexual act is already a crime, and civil claims are available in every case." } },
         { id: "pr_ai2", sub: "Wizerunek przerobiony przez AI", text: "Czy odpowiada platforma, na której takie obrazy krążą?",
           options: ["Tak", "Nie", "Zależy"], correct: [2],
-          explain: "Platforma odpowiada, jeśli wie o nielegalnej treści i jej szybko nie usuwa. Bardzo duże platformy muszą też oceniać ryzyko. Komisja Europejska prowadzi od stycznia 2026 r. postępowanie wobec X w sprawie Groka.",
+          explain: "Platforma traci ochronę przed odpowiedzialnością, jeśli wie o nielegalnej treści i bezzwłocznie jej nie usuwa ani nie blokuje do niej dostępu. Bardzo duże platformy muszą też oceniać ryzyko. Komisja Europejska prowadzi od stycznia 2026 r. postępowanie wobec X w sprawie Groka.",
           en: { sub: "An image altered by AI", text: "Is the platform where such images circulate liable?", options: ["Yes", "No", "It depends"],
-            explain: "A platform is liable if it knows about illegal content and does not remove it promptly. Very large platforms must also assess risks. Since January 2026 the European Commission has been conducting formal proceedings against X over Grok." } }
+            explain: "A platform loses its liability exemption if it knows about illegal content and does not promptly remove it or disable access to it. Very large platforms must also assess risks. Since January 2026 the European Commission has been conducting formal proceedings against X over Grok." } }
       ]
     }
   ]

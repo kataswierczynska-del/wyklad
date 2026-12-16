@@ -60,6 +60,11 @@ service cloud.firestore {
       allow read, write: if isHost();
     }
 
+    // bieżący kod sesji dla pilota otwartego bez ?p= (zapisuje i czyta tylko prowadząca)
+    match /control/{d} {
+      allow read, write: if isHost();
+    }
+
     match /sessions/{sid} {
       // stan sesji odczyta tylko ktoś, kto zna kod (bez listowania sesji), zmienia go tylko prowadząca
       allow get: if signedIn();
