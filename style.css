@@ -861,7 +861,7 @@ body.haspv.pvoff .pn2{margin-right:46px}
 .pnav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .pnav button{min-height:48px;border-radius:12px;border:2px solid var(--ink);background:#fff;font-weight:700;cursor:pointer}
 .pnav button.dark{background:var(--ink);color:#fff}
-.tabs2{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px 8px 12px;background:var(--ink);z-index:30}
+.tabs2{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px 8px 12px;background:var(--ink);z-index:30}
 .tb{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:54px;justify-content:center;border-radius:10px;border:0;background:transparent;color:var(--paper);font-weight:700;font-size:13px;cursor:pointer}
 .tb.on{background:var(--yellow);color:var(--ink)}
 .tb svg{width:22px;height:22px}
@@ -894,3 +894,5 @@ body.haspv.pvoff .pn2{margin-right:46px}
 .ssb.ok i{background:var(--green)}
 .psplit{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .endbox{margin-bottom:18px}
+
+.rb.pz.on,.tb.pz.on{background:var(--yellow);color:var(--ink)}

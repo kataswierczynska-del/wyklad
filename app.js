@@ -2437,12 +2437,22 @@
       if (split) { var o2 = split.r.c.map(function (c, i) { return { c: c, i: i }; }).sort(function (u, v) { return v.c - u.c; }); L.push("Najbardziej podzielone: " + short(split.q) + ", " + pct(o2[0].c, split.r.n) + " % i " + pct(o2[1].c, split.r.n) + " %."); }
       return L.slice(0, 4);
     }
+var ICPAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+    var ICRESUME = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+    function pauseBtn(cls) { var on = P.sess && P.sess.phase === "pause"; return '<button id="v2pause" class="' + cls + (on ? " on" : "") + '" aria-pressed="' + on + '">' + (on ? ICRESUME : ICPAUSE) + "<span>" + (on ? "Pokaż znowu" : "Pauza") + "</span></button>"; }
+    /* Pauza: zamyka otwarte głosowanie, telefony pokazują ekran oczekiwania bez wyników. Pokaż znowu przywraca wyniki sprzed pauzy. */
+    function pauseToggle() {
+      var s = P.sess; if (!s) return;
+      if (s.phase === "pause") { upd({ phase: "closed", focus: s.pausedFocus || [], pausedFocus: null }); return; }
+      var pre = openIdxs().length ? closePatch() : {}, f = pre.focus || s.focus || [];
+      upd(Object.assign(pre, { phase: "pause", focus: [], pausedFocus: f, open: null, openQs: {}, openMulti: [], split: null, series: null, seriesItems: null, cd: null }));
+    }
     function railHtml(newQ) {
       var b = function (v, icon, label, badge) {
         return '<button class="rb' + (P.view === v || (v === "pytania" && P.qOpen) ? " on" : "") + '" data-view="' + v + '"' + (P.view === v ? ' aria-current="page"' : "") + ">" + icon + "<span>" + label + "</span>" + (badge ? '<em class="rbadge">' + badge + "</em>" : "") + "</button>";
       };
       return '<nav class="rail" aria-label="Menu prowadzącej"><p class="rcode">' + esc(P.code) + "</p>" + b("pulpit", ICON.home, "Pulpit") + b("gra", ICPLAY, "Gra") + b("grupy", ICON.people, "Grupy") + b("pytania", ICON.chat, "Pytania", newQ) +
-        '<span class="rsp"></span><button id="end" class="rb end' + (P.endArm ? " arm" : "") + '">' + ICON.power + "<span>" + (P.endArm ? "Kliknij jeszcze raz" : "Zakończ") + "</span></button></nav>";
+        '<span class="rsp"></span>' + pauseBtn("rb pz") + '<button id="end" class="rb end' + (P.endArm ? " arm" : "") + '">' + ICON.power + "<span>" + (P.endArm ? "Kliknij jeszcze raz" : "Zakończ") + "</span></button></nav>";
     }
     function stripHtml(b) {
       return '<div class="st2">' + stepsOf(b).filter(function (i) { return P.items[i].type !== "intro"; }).map(function (i) {
@@ -2552,10 +2562,11 @@
       }
       var tab = function (v, icon, label, badge) { return '<button class="tb' + (P.view === v ? " on" : "") + '" data-view="' + v + '">' + icon + "<span>" + label + "</span>" + (badge ? '<em class="rbadge">' + badge + "</em>" : "") + "</button>"; };
       return '<div class="pil2">' + demoBadge() + '<header class="ph2"><span class="code">' + esc(P.code) + (s.group ? " · " + esc(s.group) : "") + '</span><span class="sp"></span><span>' + esc(phonesNow()) + "</span></header><main class=\"pb2\">" + body + "</main>" +
-        '<nav class="tabs2" aria-label="Menu prowadzącej">' + tab("pulpit", ICON.home, "Pulpit") + tab("gra", ICPLAY, "Gra") + tab("pytania", ICON.chat, "Pytania") + "</nav></div>";
+        '<nav class="tabs2" aria-label="Menu prowadzącej">' + tab("pulpit", ICON.home, "Pulpit") + tab("gra", ICPLAY, "Gra") + tab("pytania", ICON.chat, "Pytania") + pauseBtn("tb pz") + "</nav></div>";
     }
     function bindV2() {
       var on = function (id, f) { var e = document.getElementById(id); if (e) e.onclick = f; };
+      var pzb = $app.querySelector("#v2pause"); if (pzb) pzb.onclick = pauseToggle;
       $app.querySelectorAll("[data-view]").forEach(function (x) { x.onclick = function () {
         var v = x.getAttribute("data-view");
         if (v === "pytania" && !PILOT) { P.qOpen = !P.qOpen; render(); return; }
